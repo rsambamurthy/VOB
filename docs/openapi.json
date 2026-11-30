@@ -1,0 +1,2491 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "VendorGate public API",
+    "version": "1.0.0",
+    "description": "For ERPs and middleware. Authenticate with a workspace API key (Administration → API keys). Writes accept an Idempotency-Key header. Events go out as signed webhooks (X-Integrata-*), see Administration → Integrations → Webhooks."
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Workspace API key: Authorization: Bearer vg_…"
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "description": "A plain sentence"
+                },
+                "code": {
+                  "type": "string",
+                  "description": "MACHINE_CODE"
+                },
+                "details": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/purchase-orders": {
+      "post": {
+        "summary": "Create or update purchase orders",
+        "description": "Canonical JSON, or the Oracle EBS shape with ?format=oracle. Up to 500 per request.",
+        "tags": [
+          "Purchase orders"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Same key within 24 hours returns the first answer"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "erpId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "poNumber": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "default": 0
+                      },
+                      "supplierCode": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "supplierAltCodes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      },
+                      "supplierSiteCode": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "nullable": true
+                      },
+                      "entity": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "buyingGroup": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "buyer": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "nullable": true
+                          },
+                          "email": {
+                            "type": "string",
+                            "format": "email",
+                            "nullable": true
+                          }
+                        },
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "poType": {
+                        "type": "string",
+                        "maxLength": 60,
+                        "nullable": true
+                      },
+                      "currency": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 3,
+                        "default": "INR"
+                      },
+                      "poDate": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                        "nullable": true
+                      },
+                      "paymentTerms": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "incoterms": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "notes": {
+                        "type": "string",
+                        "maxLength": 4000,
+                        "nullable": true
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "OPEN",
+                          "CLOSED",
+                          "CANCELLED"
+                        ],
+                        "default": "OPEN"
+                      },
+                      "attachments": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri",
+                              "maxLength": 2000,
+                              "pattern": "^https?:\\/\\/"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "url"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 50
+                      },
+                      "lines": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "erpId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "lineNo": {
+                              "type": "integer",
+                              "exclusiveMinimum": true,
+                              "minimum": 0
+                            },
+                            "itemCode": {
+                              "type": "string",
+                              "maxLength": 100,
+                              "nullable": true
+                            },
+                            "description": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            "uom": {
+                              "type": "string",
+                              "maxLength": 30,
+                              "nullable": true
+                            },
+                            "quantity": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                }
+                              ]
+                            },
+                            "unitPrice": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                }
+                              ]
+                            },
+                            "amount": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                }
+                              ]
+                            },
+                            "taxCode": {
+                              "type": "string",
+                              "maxLength": 60,
+                              "nullable": true
+                            },
+                            "taxRate": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                }
+                              ],
+                              "nullable": true
+                            },
+                            "hsn": {
+                              "type": "string",
+                              "maxLength": 20,
+                              "nullable": true
+                            },
+                            "site": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "code"
+                              ],
+                              "additionalProperties": false,
+                              "nullable": true
+                            },
+                            "needByDate": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                              "nullable": true
+                            },
+                            "promisedDate": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                              "nullable": true
+                            },
+                            "tolerancePct": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                }
+                              ],
+                              "nullable": true
+                            },
+                            "receivedQty": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                }
+                              ]
+                            },
+                            "billedQty": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                }
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "OPEN",
+                                "CLOSED",
+                                "CANCELLED"
+                              ]
+                            },
+                            "lineType": {
+                              "type": "string",
+                              "enum": [
+                                "GOODS",
+                                "SERVICE"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "erpId",
+                            "lineNo",
+                            "description",
+                            "quantity",
+                            "unitPrice"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "maxItems": 2000
+                      },
+                      "receipts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "erpId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "lineErpId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100,
+                              "nullable": true
+                            },
+                            "receiptNumber": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "receiptDate": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                              "nullable": true
+                            },
+                            "quantity": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                }
+                              ]
+                            },
+                            "shipmentNumber": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100,
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "erpId",
+                            "receiptNumber",
+                            "quantity"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 5000
+                      }
+                    },
+                    "required": [
+                      "erpId",
+                      "poNumber",
+                      "supplierCode",
+                      "lines"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "erpId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "poNumber": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "default": 0
+                        },
+                        "supplierCode": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "supplierAltCodes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          }
+                        },
+                        "supplierSiteCode": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "nullable": true
+                        },
+                        "entity": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "name": {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "additionalProperties": false,
+                          "nullable": true
+                        },
+                        "buyingGroup": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "name": {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "additionalProperties": false,
+                          "nullable": true
+                        },
+                        "buyer": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "nullable": true
+                            },
+                            "email": {
+                              "type": "string",
+                              "format": "email",
+                              "nullable": true
+                            }
+                          },
+                          "additionalProperties": false,
+                          "nullable": true
+                        },
+                        "poType": {
+                          "type": "string",
+                          "maxLength": 60,
+                          "nullable": true
+                        },
+                        "currency": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 3,
+                          "default": "INR"
+                        },
+                        "poDate": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                          "nullable": true
+                        },
+                        "paymentTerms": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "nullable": true
+                        },
+                        "incoterms": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "nullable": true
+                        },
+                        "notes": {
+                          "type": "string",
+                          "maxLength": 4000,
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "OPEN",
+                            "CLOSED",
+                            "CANCELLED"
+                          ],
+                          "default": "OPEN"
+                        },
+                        "attachments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              "url": {
+                                "type": "string",
+                                "format": "uri",
+                                "maxLength": 2000,
+                                "pattern": "^https?:\\/\\/"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 50
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "erpId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "lineNo": {
+                                "type": "integer",
+                                "exclusiveMinimum": true,
+                                "minimum": 0
+                              },
+                              "itemCode": {
+                                "type": "string",
+                                "maxLength": 100,
+                                "nullable": true
+                              },
+                              "description": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1000
+                              },
+                              "uom": {
+                                "type": "string",
+                                "maxLength": 30,
+                                "nullable": true
+                              },
+                              "quantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                                  }
+                                ]
+                              },
+                              "unitPrice": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                                  }
+                                ]
+                              },
+                              "amount": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                                  }
+                                ]
+                              },
+                              "taxCode": {
+                                "type": "string",
+                                "maxLength": 60,
+                                "nullable": true
+                              },
+                              "taxRate": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                                  }
+                                ],
+                                "nullable": true
+                              },
+                              "hsn": {
+                                "type": "string",
+                                "maxLength": 20,
+                                "nullable": true
+                              },
+                              "site": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "code"
+                                ],
+                                "additionalProperties": false,
+                                "nullable": true
+                              },
+                              "needByDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                                "nullable": true
+                              },
+                              "promisedDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                                "nullable": true
+                              },
+                              "tolerancePct": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                                  }
+                                ],
+                                "nullable": true
+                              },
+                              "receivedQty": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                                  }
+                                ]
+                              },
+                              "billedQty": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                                  }
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "OPEN",
+                                  "CLOSED",
+                                  "CANCELLED"
+                                ]
+                              },
+                              "lineType": {
+                                "type": "string",
+                                "enum": [
+                                  "GOODS",
+                                  "SERVICE"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "erpId",
+                              "lineNo",
+                              "description",
+                              "quantity",
+                              "unitPrice"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 2000
+                        },
+                        "receipts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "erpId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "lineErpId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100,
+                                "nullable": true
+                              },
+                              "receiptNumber": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "receiptDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                                "nullable": true
+                              },
+                              "quantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                                  }
+                                ]
+                              },
+                              "shipmentNumber": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100,
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "erpId",
+                              "receiptNumber",
+                              "quantity"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 5000
+                        }
+                      },
+                      "required": [
+                        "erpId",
+                        "poNumber",
+                        "supplierCode",
+                        "lines"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "purchaseOrders": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "erpId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "poNumber": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "revision": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "default": 0
+                            },
+                            "supplierCode": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "supplierAltCodes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "supplierSiteCode": {
+                              "type": "string",
+                              "maxLength": 100,
+                              "nullable": true
+                            },
+                            "entity": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "code"
+                              ],
+                              "additionalProperties": false,
+                              "nullable": true
+                            },
+                            "buyingGroup": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "code"
+                              ],
+                              "additionalProperties": false,
+                              "nullable": true
+                            },
+                            "buyer": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 200,
+                                  "nullable": true
+                                },
+                                "email": {
+                                  "type": "string",
+                                  "format": "email",
+                                  "nullable": true
+                                }
+                              },
+                              "additionalProperties": false,
+                              "nullable": true
+                            },
+                            "poType": {
+                              "type": "string",
+                              "maxLength": 60,
+                              "nullable": true
+                            },
+                            "currency": {
+                              "type": "string",
+                              "minLength": 3,
+                              "maxLength": 3,
+                              "default": "INR"
+                            },
+                            "poDate": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                              "nullable": true
+                            },
+                            "paymentTerms": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "nullable": true
+                            },
+                            "incoterms": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "nullable": true
+                            },
+                            "notes": {
+                              "type": "string",
+                              "maxLength": 4000,
+                              "nullable": true
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "OPEN",
+                                "CLOSED",
+                                "CANCELLED"
+                              ],
+                              "default": "OPEN"
+                            },
+                            "attachments": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "format": "uri",
+                                    "maxLength": 2000,
+                                    "pattern": "^https?:\\/\\/"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "url"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 50
+                            },
+                            "lines": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "erpId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "lineNo": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": true,
+                                    "minimum": 0
+                                  },
+                                  "itemCode": {
+                                    "type": "string",
+                                    "maxLength": 100,
+                                    "nullable": true
+                                  },
+                                  "description": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1000
+                                  },
+                                  "uom": {
+                                    "type": "string",
+                                    "maxLength": 30,
+                                    "nullable": true
+                                  },
+                                  "quantity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                                      }
+                                    ]
+                                  },
+                                  "unitPrice": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                                      }
+                                    ]
+                                  },
+                                  "amount": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                                      }
+                                    ]
+                                  },
+                                  "taxCode": {
+                                    "type": "string",
+                                    "maxLength": 60,
+                                    "nullable": true
+                                  },
+                                  "taxRate": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                                      }
+                                    ],
+                                    "nullable": true
+                                  },
+                                  "hsn": {
+                                    "type": "string",
+                                    "maxLength": 20,
+                                    "nullable": true
+                                  },
+                                  "site": {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 100
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "code"
+                                    ],
+                                    "additionalProperties": false,
+                                    "nullable": true
+                                  },
+                                  "needByDate": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                                    "nullable": true
+                                  },
+                                  "promisedDate": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                                    "nullable": true
+                                  },
+                                  "tolerancePct": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                                      }
+                                    ],
+                                    "nullable": true
+                                  },
+                                  "receivedQty": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                                      }
+                                    ]
+                                  },
+                                  "billedQty": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                                      }
+                                    ]
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "OPEN",
+                                      "CLOSED",
+                                      "CANCELLED"
+                                    ]
+                                  },
+                                  "lineType": {
+                                    "type": "string",
+                                    "enum": [
+                                      "GOODS",
+                                      "SERVICE"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "erpId",
+                                  "lineNo",
+                                  "description",
+                                  "quantity",
+                                  "unitPrice"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minItems": 1,
+                              "maxItems": 2000
+                            },
+                            "receipts": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "erpId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "lineErpId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100,
+                                    "nullable": true
+                                  },
+                                  "receiptNumber": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "receiptDate": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+                                    "nullable": true
+                                  },
+                                  "quantity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                                      }
+                                    ]
+                                  },
+                                  "shipmentNumber": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100,
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "erpId",
+                                  "receiptNumber",
+                                  "quantity"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 5000
+                            }
+                          },
+                          "required": [
+                            "erpId",
+                            "poNumber",
+                            "supplierCode",
+                            "lines"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "purchaseOrders"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/purchase-orders/{poNumber}": {
+      "get": {
+        "summary": "Acceptance status of a purchase order and its lines",
+        "tags": [
+          "Purchase orders"
+        ],
+        "parameters": [
+          {
+            "name": "poNumber",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/acknowledgements": {
+      "get": {
+        "summary": "Lines accepted since a time (for ERPs that poll instead of receiving webhooks)",
+        "tags": [
+          "Purchase orders"
+        ],
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/receipts": {
+      "post": {
+        "summary": "Goods receipts, matched to the supplier’s shipment notices",
+        "tags": [
+          "Shipments and receipts"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Same key within 24 hours returns the first answer"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "erpId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "poNumber": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "poErpId": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "lineErpId": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "nullable": true
+                      },
+                      "lineNo": {
+                        "type": "integer",
+                        "nullable": true
+                      },
+                      "receiptNumber": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "receiptDate": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "nullable": true
+                      },
+                      "quantity": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000000000
+                      },
+                      "shipmentNumber": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "erpId",
+                      "receiptNumber",
+                      "quantity"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "erpId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "poNumber": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "poErpId": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "lineErpId": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "nullable": true
+                        },
+                        "lineNo": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "receiptNumber": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "receiptDate": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                          "nullable": true
+                        },
+                        "quantity": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000000000
+                        },
+                        "shipmentNumber": {
+                          "type": "string",
+                          "maxLength": 40,
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "erpId",
+                        "receiptNumber",
+                        "quantity"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "receipts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "erpId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "poNumber": {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            "poErpId": {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            "lineErpId": {
+                              "type": "string",
+                              "maxLength": 100,
+                              "nullable": true
+                            },
+                            "lineNo": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "receiptNumber": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "receiptDate": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                              "nullable": true
+                            },
+                            "quantity": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 10000000000000
+                            },
+                            "shipmentNumber": {
+                              "type": "string",
+                              "maxLength": 40,
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "erpId",
+                            "receiptNumber",
+                            "quantity"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "receipts"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/shipments": {
+      "get": {
+        "summary": "Shipment notices created or cancelled since a time",
+        "tags": [
+          "Shipments and receipts"
+        ],
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices": {
+      "get": {
+        "summary": "Supplier invoices decided since a time (default: approved)",
+        "tags": [
+          "Invoices and payments"
+        ],
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SUBMITTED",
+                "EXCEPTION",
+                "APPROVED",
+                "REJECTED",
+                "PARTLY_PAID",
+                "PAID"
+              ],
+              "default": "APPROVED"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}": {
+      "put": {
+        "summary": "Record the ERP’s invoice id and due date",
+        "tags": [
+          "Invoices and payments"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Same key within 24 hours returns the first answer"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "erpInvoiceId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "dueDate": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/results": {
+      "post": {
+        "summary": "Import results for invoices sent from VendorGate (Invoices add-on)",
+        "tags": [
+          "Invoices and payments"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Same key within 24 hours returns the first answer"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "invoiceNumber": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "supplierCode": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "IMPORTED",
+                          "REJECTED"
+                        ]
+                      },
+                      "erpInvoiceId": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "reasons": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        "maxItems": 20,
+                        "default": []
+                      },
+                      "holds": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "maxLength": 60
+                            },
+                            "reason": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 20,
+                        "default": []
+                      }
+                    },
+                    "required": [
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "invoiceNumber": {
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "supplierCode": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "IMPORTED",
+                            "REJECTED"
+                          ]
+                        },
+                        "erpInvoiceId": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          "maxItems": 20,
+                          "default": []
+                        },
+                        "holds": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "reason": {
+                                "type": "string",
+                                "maxLength": 300
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 20,
+                          "default": []
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "results": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "maxLength": 60
+                            },
+                            "invoiceNumber": {
+                              "type": "string",
+                              "maxLength": 60
+                            },
+                            "supplierCode": {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "IMPORTED",
+                                "REJECTED"
+                              ]
+                            },
+                            "erpInvoiceId": {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            "reasons": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 300
+                              },
+                              "maxItems": 20,
+                              "default": []
+                            },
+                            "holds": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  "reason": {
+                                    "type": "string",
+                                    "maxLength": 300
+                                  }
+                                },
+                                "required": [
+                                  "code"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 20,
+                              "default": []
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "results"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoice-codes": {
+      "post": {
+        "summary": "Code lists for coding invoices (Invoices add-on)",
+        "tags": [
+          "Invoices and payments"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Same key within 24 hours returns the first answer"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "ENTITY",
+                      "ACCOUNT",
+                      "COST_CENTRE",
+                      "PROJECT",
+                      "TASK",
+                      "TAX",
+                      "TERMS",
+                      "COMBINATION"
+                    ]
+                  },
+                  "full": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "codes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "default": ""
+                        },
+                        "parent": {
+                          "type": "string",
+                          "maxLength": 120,
+                          "nullable": true
+                        },
+                        "enabled": {
+                          "type": "boolean",
+                          "default": true
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 20000
+                  }
+                },
+                "required": [
+                  "kind",
+                  "codes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/payments": {
+      "post": {
+        "summary": "Payments (remittances) with the invoices they settle",
+        "tags": [
+          "Invoices and payments"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Same key within 24 hours returns the first answer"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "erpId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "supplierCode": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "reference": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "paymentDate": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      "method": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "nullable": true
+                      },
+                      "currency": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 3
+                      },
+                      "amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000000000
+                      },
+                      "withheld": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000000000,
+                        "nullable": true
+                      },
+                      "notes": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "nullable": true
+                      },
+                      "invoices": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "invoiceNumber": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            },
+                            "amount": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 10000000000000
+                            },
+                            "withheld": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 10000000000000,
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "invoiceNumber",
+                            "amount"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "maxItems": 500
+                      }
+                    },
+                    "required": [
+                      "erpId",
+                      "supplierCode",
+                      "reference",
+                      "paymentDate",
+                      "currency",
+                      "amount",
+                      "invoices"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "erpId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "supplierCode": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "reference": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "paymentDate": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "method": {
+                          "type": "string",
+                          "maxLength": 40,
+                          "nullable": true
+                        },
+                        "currency": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 3
+                        },
+                        "amount": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000000000
+                        },
+                        "withheld": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000000000,
+                          "nullable": true
+                        },
+                        "notes": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "nullable": true
+                        },
+                        "invoices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "invoiceNumber": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                              },
+                              "amount": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000000000000
+                              },
+                              "withheld": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000000000000,
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "invoiceNumber",
+                              "amount"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 500
+                        }
+                      },
+                      "required": [
+                        "erpId",
+                        "supplierCode",
+                        "reference",
+                        "paymentDate",
+                        "currency",
+                        "amount",
+                        "invoices"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "payments": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "erpId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "supplierCode": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "reference": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "paymentDate": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            "method": {
+                              "type": "string",
+                              "maxLength": 40,
+                              "nullable": true
+                            },
+                            "currency": {
+                              "type": "string",
+                              "minLength": 3,
+                              "maxLength": 3
+                            },
+                            "amount": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 10000000000000
+                            },
+                            "withheld": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 10000000000000,
+                              "nullable": true
+                            },
+                            "notes": {
+                              "type": "string",
+                              "maxLength": 500,
+                              "nullable": true
+                            },
+                            "invoices": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "invoiceNumber": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 40
+                                  },
+                                  "amount": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 10000000000000
+                                  },
+                                  "withheld": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 10000000000000,
+                                    "nullable": true
+                                  }
+                                },
+                                "required": [
+                                  "invoiceNumber",
+                                  "amount"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minItems": 1,
+                              "maxItems": 500
+                            }
+                          },
+                          "required": [
+                            "erpId",
+                            "supplierCode",
+                            "reference",
+                            "paymentDate",
+                            "currency",
+                            "amount",
+                            "invoices"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "payments"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  }
+}

@@ -15,7 +15,10 @@ import { db, schema } from '../../lib/db.js';
 import { audit } from '../../lib/audit.js';
 import { defineJob, enqueue, queueRunning } from '../../jobs/queue.js';
 import { getConnection } from '../../integrations/erp/index.js';
-import { ErpError, joinDir, post, sftpPut, sign, type Connection } from '../../integrations/erp/drivers.js';
+import { ErpError, hideSignature, joinDir, post, sftpPut, type Connection } from '../../integrations/erp/drivers.js';
+import { webhookHeaders } from '@integrata/api-kit';
+import { publishEvent, type WebhookEvent } from '../webhooks.js';
+import { logger } from '../../lib/logger.js';
 import { sapMessageAuth } from '../../integrations/erp/sap.js';
 import { dynamicsMessageAuth } from '../../integrations/erp/dynamics.js';
 import { hasFeature } from '../limits.js';
@@ -48,7 +51,22 @@ export async function queueMessage(po: PurchaseOrder, kind: MessageKind, payload
     payload, requestedBy, ...(usable ? {} : { error: 'No ERP connection is set up; nothing was sent.' }),
   }).returning();
   if (usable) await enqueue('po.message', { id: m.id });
+  await publishFor(m);
   return m;
+}
+
+/**
+ * The same order event to the workspace's webhooks (services/webhooks.ts) — other systems such as Quayly — whether or
+ * not an ERP connector is set up. Data is the ERP event shape without its envelope fields.
+ */
+async function publishFor(m: typeof poMessages.$inferSelect) {
+  if (!['ACCEPTANCE', 'ASN', 'ASN_CANCEL', 'INVOICE'].includes(m.kind)) return;
+  try {
+    const d = await load(m);
+    if (!d) return;
+    const { id: _id, event, occurredAt: _at, workspace: _w, ...data } = genericEvent(d) as Record<string, unknown> & { event: string };
+    await publishEvent(m.tenantId, event as WebhookEvent, data);
+  } catch (err) { logger.warn({ err, kind: m.kind }, 'order event for webhooks failed'); }
 }
 
 /**
@@ -63,6 +81,7 @@ export async function queueStandaloneMessage(tenantId: string, kind: 'AWARD' | '
     ...(usable ? {} : { error: 'No ERP connection is set up; nothing was sent.' }),
   }).returning();
   if (usable) await enqueue('po.message', { id: m.id });
+  await publishFor(m);
   return m;
 }
 /** Send an approved sourcing award for one supplier to the ERP. */
@@ -238,15 +257,16 @@ async function build(conn: Connection, d: Data, messageId: string) {
   if (conn.kind === 'webhook' || conn.kind === 'sap' || conn.kind === 'dynamics') {
     const event = genericEvent(d);
     const json = JSON.stringify(event);
-    const ts = String(Math.floor(Date.now() / 1000));
-    const headers: Record<string, string> = { 'Content-Type': 'application/json', 'User-Agent': 'VendorGate-Webhook/1', 'X-VendorGate-Event': event.event, 'X-VendorGate-Delivery': event.id, 'X-VendorGate-Timestamp': ts, 'X-Idempotency-Key': messageId };
+    const signed = (secret: string) => ({ ...webhookHeaders({ secret, body: json, event: event.event, delivery: event.id, product: 'VendorGate', legacy: 'VendorGate' }), 'X-Idempotency-Key': messageId });
+    const plain = { 'Content-Type': 'application/json', 'User-Agent': 'VendorGate-Webhook/1', 'X-Idempotency-Key': messageId };
+    const headers: Record<string, string> = conn.kind === 'webhook' ? signed('x') : { ...plain };
     const url = conn.kind === 'webhook' ? conn.config.url : conn.config.messageUrl;
-    const shown = conn.kind === 'webhook' ? { 'X-VendorGate-Signature': 'sha256=•••' } : { Authorization: conn.kind === 'sap' ? 'Basic •••' : 'Bearer •••' };
-    return out(url ?? '(order message URL not set)', { body: event, headers: { ...headers, ...shown } }, async () => {
+    const shown = conn.kind === 'webhook' ? hideSignature(headers) : { ...headers, Authorization: conn.kind === 'sap' ? 'Basic •••' : 'Bearer •••' };
+    return out(url ?? '(order message URL not set)', { body: event, headers: shown }, async () => {
       if (!url) throw new ErpError(conn.kind === 'webhook' ? 'Set the webhook URL first' : 'Set the order message URL under ERP integration (your middleware flow that posts to the ERP)');
       if (conn.kind === 'webhook') {
         if (!conn.secrets.signingSecret) throw new ErpError('Set the webhook URL and signing secret first');
-        headers['X-VendorGate-Signature'] = `sha256=${sign(conn.secrets.signingSecret, ts, json)}`;
+        Object.assign(headers, signed(conn.secrets.signingSecret));
       } else Object.assign(headers, conn.kind === 'sap' ? sapMessageAuth(conn) : await dynamicsMessageAuth(conn));
       httpStatus = (await post(url, json, headers)).status;
     });

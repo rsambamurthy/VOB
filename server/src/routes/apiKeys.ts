@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { db, schema } from '../lib/db.js';
 import { ah, HttpError } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
-import { randomToken, sha256 } from '../lib/crypto.js';
+import { newApiKey } from '@integrata/api-kit';
 import { requireStaff, staffCtx } from '../auth/session.js';
 
 const { apiKeys } = schema;
@@ -23,9 +23,9 @@ apiKeysRouter.get('/', requireStaff('tenant.settings'), ah(async (req, res) => {
 apiKeysRouter.post('/', requireStaff('tenant.settings'), ah(async (req, res) => {
   const s = staffCtx(req);
   const { name } = z.object({ name: z.string().trim().min(2).max(80) }).parse(req.body);
-  const key = `vg_${randomToken(30)}`;
-  await db.insert(apiKeys).values({ tenantId: s.tenant.id, name, prefix: key.slice(0, 10), keyHash: sha256(key), createdById: s.user.id });
-  await audit({ tenantId: s.tenant.id, actor: s.user.name, action: 'API_KEY_CREATED', detail: { name, prefix: key.slice(0, 10) }, ip: req.ip });
+  const { key, hash, shown } = newApiKey('vg');
+  await db.insert(apiKeys).values({ tenantId: s.tenant.id, name, prefix: shown, keyHash: hash, createdById: s.user.id });
+  await audit({ tenantId: s.tenant.id, actor: s.user.name, action: 'API_KEY_CREATED', detail: { name, prefix: shown }, ip: req.ip });
   res.status(201).json({ key, name }); // shown once
 }));
 apiKeysRouter.delete('/:id', requireStaff('tenant.settings'), ah(async (req, res) => {

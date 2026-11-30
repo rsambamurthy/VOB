@@ -16,7 +16,7 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
 ### Differences from the Integrata Standard
 - VendorGate is the reference implementation; its code is where the kits are extracted from (rollout steps 2–4).
 - Tables and code keep the word `vendor`; screens move to "Supplier" (GLOSSARY.md).
-- Webhooks keep the `X-VendorGate-*` headers alongside `X-Integrata-*` until customers have moved.
+- ERP connector webhooks send `X-Integrata-*` and keep the `X-VendorGate-*` headers alongside until customers have moved.
 - Server set-up comes from `@integrata/server-kit`: logger (`lib/logger.ts`), `HttpError` / `ah` (`lib/http.ts`), Excel
   helpers (`lib/excel.ts`), `toCsv` (`lib/erpMapper.ts`), LibreOffice (`integrations/office`), job queue (`jobs/queue.ts`),
   TOTP, security headers, `no-store`, CSRF guard, `/api/health` and the error handler (`app.ts`). Those VendorGate files
@@ -174,6 +174,20 @@ documents-first because the supplier portal had its own copy of that logic).
 - Email inbox (step 2): `services/invoices/inbox.ts` — address `invoices-<slug>-<token>@INBOUND_EMAIL_DOMAIN` via the webhook `/api/inbound/email/<INBOUND_EMAIL_SECRET>` (`routes/inboundMail.ts`: raw MIME, Mailgun / SendGrid multipart, Postmark JSON) or a mailbox over IMAP (job `invoices.inbox` every 5 min; password encrypted). `ingestMail` records each message once (`invoice_mails`), matches the sender (`partyForSender`, then GSTIN, then the PO), reads the PDF (`reading.ts` `readInvoiceText`, no AI) and makes drafts through `draftFromFile` / `poFinder` / `sameFile` in capture.ts (shared with bulk upload). Its matching settings are the algorithm `invoiceInbox`. Screens: `pages/invoices/Inbox.tsx`, `InboxCard` in `pages/admin/Invoices.tsx`.
 - Forward for approval (step 2): `forwardFlow` in the generic flow engine (approvalFlow.ts; `flow_steps.forwarded_by_id` / `note`) — in front of the pending level, or a new cycle ending with the forwarder's decision (`returnTo`); invoices use `forwardInvoice` (record.ts). Screen `ForwardModal`; the timeline shows “Forwarded by … : question”. People asked to approve open the invoice without invoice permissions (`/staff/invoices/setup` is open to staff).
 - Tests: `server/tests/invoices.test.ts` (own workspace), step 2 `invoicesStep2.test.ts`, portal + add-on in `collab.test.ts`, browser `e2e/invoices.spec.ts`.
+
+**Public API and events** (`@integrata/api-kit`):
+- `/api/v1` (`routes/erpApi.ts`): keys from `newApiKey('vg')` (`routes/apiKeys.ts`), checked by `bearerAuth`; `Idempotency-Key`
+  on writes (`idempotency` + `services/apiIdempotency.ts`, table `api_idempotency`, 24 h). Input schemas are named exports of
+  erpApi.ts and also describe the API: `routes/openApi.ts` → `/api/v1/openapi.json`; `tests/webhooks.test.ts` fails on a
+  breaking change against `docs/openapi.json` (regenerate after an intended change with `UPDATE_OPENAPI=1`).
+- Webhooks (Administration → Integrations, `components/Webhooks.tsx`): `services/webhooks.ts` — `WEBHOOK_EVENTS` catalogue,
+  `publishEvent` (envelope, one `webhook_deliveries` row per subscribed endpoint, job `webhook.deliver`), retries by the
+  kit's schedule in `webhooks.sweep` (every minute), resend, test (`webhook.tested`), the receiver's own secret allowed.
+  Events: `purchase_order.issued` / `.revised` from the importer (`announcePo`), the order messages
+  (`publishFor` in orders/outbound.ts: accepted, shipment created / cancelled, invoice approved). Purchase order data is
+  `purchaseOrderData` — typed by the kit's shared `PurchaseOrderData` contract that Quayly reads with; never change its shape
+  here, add optional fields in the kit.
+- Outbound addresses (ERP connector and webhooks) go through the kit's `checkTarget` (`assertSafeTarget` in drivers.ts).
 
 **Configurable algorithms** (any rule set VendorGate runs on its own — standing rule from the product owner: such algorithms must be configurable and documented):
 - `server/src/lib/algorithms.ts`: `defineAlgorithm({ key, name, module, summary, runs, steps, params, rules, examples, notes, enabled })` → `resolve(t)` (the checks read parameters and each rule's action from here — never hard-code a threshold), `save` (zod; locked rules refused; changes listed for the audit), `view`, `markdown`. Stored in `settings.algorithms[key]`.

@@ -16,6 +16,7 @@ import { env } from '../../lib/env.js';
 import { logger } from '../../lib/logger.js';
 import { audit } from '../../lib/audit.js';
 import { sendMail } from '../../lib/mailer.js';
+import { publishEvent, purchaseOrderData } from '../webhooks.js';
 import type { PoLine, PurchaseOrder, Tenant } from '../../db/schema.js';
 import { canonicalPo, type CanonicalLine, type CanonicalPo } from './model.js';
 
@@ -61,6 +62,12 @@ export async function notifySupplierOfPo(tenant: Tenant, po: PurchaseOrder, kind
   }
 }
 
+/** purchase_order.issued / .revised to the workspace's webhooks (never throws). */
+async function announcePo(tenantId: string, po: PurchaseOrder, kind: 'NEW' | 'REVISED') {
+  try { await publishEvent(tenantId, kind === 'NEW' ? 'purchase_order.issued' : 'purchase_order.revised', await purchaseOrderData(po)); }
+  catch (err) { logger.warn({ err, po: po.poNumber }, 'purchase order event failed'); }
+}
+
 /** Finds the vendor for a set of ERP supplier identifiers. */
 export async function matchVendor(tenantId: string, codes: string[]) {
   if (!codes.length) return null;
@@ -97,6 +104,7 @@ export async function importPurchaseOrders(tenant: Tenant, inputs: unknown[], so
   const res: ImportResult = { importId: '', created: 0, updated: 0, unchanged: 0, failed: 0, unmapped: 0, errors: [], poIds: [] };
   const caches = { entity: new Map<string, string>(), site: new Map<string, string>(), group: new Map<string, string>() };
   const toNotify: { po: PurchaseOrder; kind: 'NEW' | 'REVISED' }[] = [];
+  const toAnnounce: { po: PurchaseOrder; kind: 'NEW' | 'REVISED' }[] = [];
 
   for (const [i, raw] of inputs.entries()) {
     let po: CanonicalPo;
@@ -176,6 +184,9 @@ export async function importPurchaseOrders(tenant: Tenant, inputs: unknown[], so
       const becameMapped = existing && !existing.vendorId && outcome.row.vendorId;
       if (outcome.row.status === 'OPEN' && outcome.row.vendorId && (outcome.kind === 'created' || becameMapped) && outcome.row.acceptance === 'PENDING') toNotify.push({ po: outcome.row, kind: 'NEW' });
       else if (outcome.reset && outcome.row.vendorId) toNotify.push({ po: outcome.row, kind: 'REVISED' });
+      // Webhooks hear about every real change to an issued order (the supplier only when accepted lines changed).
+      if (toNotify.at(-1)?.po === outcome.row) toAnnounce.push(toNotify.at(-1)!);
+      else if (outcome.kind === 'updated' && outcome.row.vendorId) toAnnounce.push({ po: outcome.row, kind: 'REVISED' });
       if (outcome.kind !== 'unchanged') await audit({ tenantId: tenant.id, vendorId: outcome.row.vendorId, actor: requestedBy, action: outcome.kind === 'created' ? 'PO_RECEIVED' : outcome.reset ? 'PO_REVISED' : 'PO_UPDATED', detail: { po: po.poNumber, revision: po.revision, source } });
     } catch (e: any) {
       res.failed++;
@@ -188,6 +199,8 @@ export async function importPurchaseOrders(tenant: Tenant, inputs: unknown[], so
   const [imp] = await db.insert(poImports).values({ tenantId: tenant.id, source, requestedBy, status, created: res.created, updated: res.updated, unchanged: res.unchanged, failed: res.failed, unmapped: res.unmapped, errors: res.errors.slice(0, 50) }).returning();
   res.importId = imp.id;
   if (notify) for (const x of toNotify) await notifySupplierOfPo(tenant, x.po, x.kind).catch((err) => logger.warn({ err }, 'PO notification failed'));
+  // The same moment goes to the workspace's webhooks (e.g. the C&F agent's Quayly): issued when the supplier gets it, revised on a change.
+  if (notify) for (const x of toAnnounce) await announcePo(tenant.id, x.po, x.kind);
   // Contract watch looks again at these suppliers' contracts (prices, spend, unused).
   if (res.created + res.updated && res.poIds.length) {
     const vendorIds = (await db.selectDistinct({ v: purchaseOrders.vendorId }).from(purchaseOrders).where(inArray(purchaseOrders.id, res.poIds))).map((x) => x.v).filter((v): v is string => !!v);
@@ -215,7 +228,7 @@ export async function mapSupplierCode(tenant: Tenant, vendorId: string, code: st
   if (!taken) await db.insert(supplierCodes).values({ tenantId: tenant.id, vendorId, code: clean });
   const attached = await db.update(purchaseOrders).set({ vendorId }).where(and(eq(purchaseOrders.tenantId, tenant.id), eq(purchaseOrders.supplierCode, clean), isNull(purchaseOrders.vendorId))).returning();
   await audit({ tenantId: tenant.id, vendorId, actor, action: 'SUPPLIER_CODE_MAPPED', detail: { code: clean, purchaseOrders: attached.length } });
-  for (const po of attached) if (po.status === 'OPEN' && po.acceptance === 'PENDING') await notifySupplierOfPo(tenant, po, 'NEW').catch(() => {});
+  for (const po of attached) if (po.status === 'OPEN' && po.acceptance === 'PENDING') { await notifySupplierOfPo(tenant, po, 'NEW').catch(() => {}); await announcePo(tenant.id, po, 'NEW'); }
   return attached.length;
 }
 
