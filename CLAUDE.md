@@ -17,7 +17,9 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
 - VendorGate is the reference implementation; its code is where the kits are extracted from (rollout steps 2–4).
 - Tables and code keep the word `vendor`; screens move to "Supplier" (GLOSSARY.md).
 - Webhooks keep the `X-VendorGate-*` headers alongside `X-Integrata-*` until customers have moved.
-- CSS variables are `--brand` / `--af-*` until `@integrata/ui` (`--ig-*`) is adopted in step 2.
+- `@integrata/ui` is loaded first in `web/src/main.tsx`. The frame, NavIcon, Modal / Alert / Empty, Pager, TabStrip, buttons,
+  alerts, tabs, badges and their CSS live in the kit — change them there, not here. VendorGate's own CSS keeps the old
+  variable names (`--brand`, `--ink`, `--af-*`, `--btn`…) as aliases of the kit's `--ig-*` tokens; new CSS uses `--ig-*`.
 
 ## Reuse, never duplicate (standing rule from the product owner)
 
@@ -192,7 +194,7 @@ documents-first because the supplier portal had its own copy of that logic).
 **Form and document rules:** `server/src/lib/profileEngine.ts`.
 
 **Performance** (load-tested November 2026 — `tools/loadtest/`):
-- Lists are paged on the server: the vendor list takes `page` / `pageSize` (50, max 200) and returns `total`; pickers use `/staff/vendors/options`. Screen: `Pager` (`web/src/components/Pager.tsx`). Never return a whole table to the browser.
+- Lists are paged on the server: the vendor list takes `page` / `pageSize` (50, max 200) and returns `total`; pickers use `/staff/vendors/options`. Screen: `Pager` (`@integrata/ui`). Never return a whole table to the browser.
 - Short-lived figures: `cached(key, ttl, fn)` in `lib/cache.ts` (dashboard, "needs attention" via `approvedVendorFlags` in lifecycle.ts, AI peer comparison). Keys start `vendors:<tenantId>:`; `onAudit` in `lib/audit.ts` drops them when a vendor changes.
 - Auctions rank from each bidder's best bid in SQL (`bestBids` in live.ts) — never load the whole bid history per request.
 - Don't write on read (opening a supplier recalculates risk but only writes when it changed, and never bumps `updated_at`).
