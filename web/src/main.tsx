@@ -54,10 +54,15 @@ import { StaffInvoiceDetail, StaffInvoices, StaffPayments, SupplierInvoiceDetail
 import '@integrata/ui/styles.css';
 import './styles.css';
 import { configureUi, setProduct } from '@integrata/ui';
-import { t as translate } from './i18n';
+import { getLang, t as translate } from './i18n';
+import { arabicDate } from './i18n/dates';
 
 setProduct('vendorgate');
-configureUi({ t: (key) => translate(key as Parameters<typeof translate>[0]) });
+configureUi({
+  t: (key) => translate(key as Parameters<typeof translate>[0]),
+  // Arabic screens write dates with Arabic month names and the Hijri date.
+  formatDate: (value, withTime) => (getLang() === 'ar' ? arabicDate(String(value), withTime) : undefined),
+});
 import { Billing } from './pages/admin/Billing';
 import { HelpTopics } from './pages/admin/HelpTopics';
 import { Agreements } from './pages/admin/Agreements';
