@@ -23,7 +23,7 @@ import { rememberWorkspace, saveLanguage, SupplierFrame, supplierSignOut, type S
 import { PoweredBy } from '../components/Brand';
 import { setLang, t, useLang, type Lang } from '../i18n';
 import { Rich } from '../i18n/Rich';
-import { TabStrip } from '../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 
 type Me = { config: { sections: SectionDef[]; guide: { title: string; body: string }[]; levels: string[] }; vendor: VendorFull; checklist: ChecklistItem[]; docRequirements: DocRequirement[]; editable: boolean; sendBackRemarks?: string; buyer: { name: string; branding: Branding; workspace?: string; languages?: Lang[] } & Partial<LocaleInfo>; language?: Lang; verifiable: Verifiable[]; orders: { enabled: boolean; pending: number }; signedInAs?: string; checks: Check[]; extractions: Extraction[]; lifecycle: Lifecycle | null; privacy: Privacy; dataEntry?: DataEntryMode; agreements: AgreementView[]; questionnaires: QuestionnaireView[]; correctiveActions: ActionView[]; sourcing?: SupplierInfo['sourcing'] };
 type Privacy = { version: number; text: string; contactEmail: string | null; needsConsent: boolean; consentAt: string | null; consentVersion: number | null; erasureRequestedAt: string | null };

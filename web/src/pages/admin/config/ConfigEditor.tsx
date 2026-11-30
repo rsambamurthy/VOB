@@ -12,7 +12,7 @@ import { WorkflowTab } from './WorkflowTab';
 import { GuideTab } from './GuideTab';
 import { HistoryTab, type VersionRow } from './HistoryTab';
 import { PreviewModal } from './PreviewModal';
-import { TabStrip } from '../../../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 
 interface State {
   published: { version: number; config: OnboardingConfig };

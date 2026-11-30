@@ -8,8 +8,7 @@ import { api } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { useHelpContext } from '../../help/HelpPanel';
 import { Alert, Empty, Modal } from '../../components/ui';
-import { TabStrip } from '../../components/TabStrip';
-import { Pager } from '../../components/Pager';
+import { TabStrip, Pager } from '@integrata/ui';
 import { ExcelImportModal } from '../../components/ExcelImport';
 
 interface Code { id: string; code: string; name: string; parent: string | null; enabled: boolean; usable: boolean; source: string; ownerId: string | null; ownerName: string | null; refreshedAt: string | null }

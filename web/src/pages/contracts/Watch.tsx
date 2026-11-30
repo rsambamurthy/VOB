@@ -6,8 +6,7 @@ import { fmtDate, fmtDateTime, money } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { useHelpContext } from '../../help/HelpPanel';
 import { Alert, Empty, Modal } from '../../components/ui';
-import { TabStrip } from '../../components/TabStrip';
-import { Pager } from '../../components/Pager';
+import { TabStrip, Pager } from '@integrata/ui';
 
 export interface Suggestion {
   id: string; contractId: string; kind: string; kindLabel: string; severity: 'URGENT' | 'NORMAL'; title: string; reasons: string[]; facts: Record<string, string | number | boolean | null>;

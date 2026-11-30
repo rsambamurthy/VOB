@@ -50,7 +50,14 @@ import { SupplierLogin } from './pages/orders/SupplierLogin';
 import { SupplierOrderDetail, SupplierOrderList } from './pages/orders/SupplierOrders';
 import { SupplierShell } from './orders/SupplierShell';
 import { StaffInvoiceDetail, StaffInvoices, StaffPayments, SupplierInvoiceDetail, SupplierInvoices, SupplierPayments } from './pages/orders/Invoices';
+// The Integrata UI kit first (tokens, typefaces, frame and shared components), then VendorGate's own CSS.
+import '@integrata/ui/styles.css';
 import './styles.css';
+import { configureUi, setProduct } from '@integrata/ui';
+import { t as translate } from './i18n';
+
+setProduct('vendorgate');
+configureUi({ t: (key) => translate(key as Parameters<typeof translate>[0]) });
 import { Billing } from './pages/admin/Billing';
 import { HelpTopics } from './pages/admin/HelpTopics';
 import { Agreements } from './pages/admin/Agreements';

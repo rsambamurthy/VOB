@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { useHelpContext } from '../../help/HelpPanel';
 import { Alert, Empty } from '../../components/ui';
-import { TabStrip } from '../../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 import { AP_BASE } from './Invoices';
 
 interface Mail {

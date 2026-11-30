@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { Alert, Empty, Modal } from '../components/ui';
-import { TabStrip } from '../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 import { fmtDateTime } from '../lib/format';
 import { VENDOR_TYPES } from '../lib/meta';
 import { useSession } from '../lib/session';

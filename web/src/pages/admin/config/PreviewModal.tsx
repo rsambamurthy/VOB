@@ -4,7 +4,7 @@ import { DynamicSection } from '../../../components/DynamicSection';
 import { conditionHolds, isRequired } from '../../../lib/conditions';
 import type { OnboardingConfig, Profile } from '../../../lib/types';
 import type { EditorMeta } from './shared';
-import { TabStrip } from '../../../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 
 /** Interactive preview of the vendor form, exactly as the portal renders it. */
 export function PreviewModal({ config, meta, title, onClose }: { config: OnboardingConfig; meta: EditorMeta; title: string; onClose: () => void }) {

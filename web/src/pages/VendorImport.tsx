@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { Alert } from '../components/ui';
-import { TabStrip } from '../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 
 type Mode = 'invite' | 'approved';
 interface Row { row: number; name: string; errors: string[]; warnings: string[] }
