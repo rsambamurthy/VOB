@@ -6,7 +6,7 @@ import { fmtDate } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { useHelpContext } from '../../help/HelpPanel';
 import { Alert, Empty, Modal } from '../../components/ui';
-import { TabStrip } from '../../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 import { typeLabel, useContractSetup } from '../../components/Contracts';
 import { useMergeFields, Wording, WordingBox } from '../../components/MergeFields';
 

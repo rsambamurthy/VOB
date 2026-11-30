@@ -9,7 +9,7 @@ import { fmtDate, money } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { useHelpContext } from '../../help/HelpPanel';
 import { Alert, Empty, Modal } from '../../components/ui';
-import { TabStrip } from '../../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 import { ExcelImportModal } from '../../components/ExcelImport';
 import { PaymentsTable, type Payment } from '../../orders/collab';
 import { ApStatus, ErpBadge, KIND_LABEL, useInvoiceSetup, type ApRow, type Counts, type InvKind, type InvoiceSetup } from '../../components/Invoices';

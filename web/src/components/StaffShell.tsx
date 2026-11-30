@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
-import { NavIcon } from './NavIcon';
+import { NavIcon, AppFrame, type FrameEntry, type FrameGroup, type FrameLink } from '@integrata/ui';
 import { useSession } from '../lib/session';
 import { loc } from '../lib/format';
 import { PoweredBy } from './Brand';
-import { AppFrame, type FrameEntry, type FrameGroup, type FrameLink } from './AppFrame';
 import { useHelp } from '../help/HelpPanel';
 import { AskBox } from '../pages/Ask';
 

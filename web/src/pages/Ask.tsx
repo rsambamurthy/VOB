@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { Alert } from '../components/ui';
-import { NavIcon } from '../components/NavIcon';
+import { NavIcon } from '@integrata/ui';
 import { fmtDate, fmtDateTime, num } from '../lib/format';
 import { useHelpContext } from '../help/HelpPanel';
 import { useSession } from '../lib/session';

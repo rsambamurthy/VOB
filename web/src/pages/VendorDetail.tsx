@@ -23,7 +23,7 @@ import { QuestionnairesPanel } from '../components/Questionnaires';
 import { RiskBadge, RiskCard, RiskSignals, type RiskSignal } from '../components/Risk';
 import { PreReviewCard, type PreReview } from '../components/PreReview';
 import { fieldSources, formTabs, useRefreshWhileReading, type DataEntryMode } from '../lib/documentsFirst';
-import { TabStrip } from '../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 
 type Detail = { actionCounts: { open: number; overdue: number; toReview: number } | null; vendor: VendorFull; checklist: ChecklistItem[]; docRequirements: DocRequirement[]; canAct: boolean; canInvite: boolean; canExport: boolean; canReassign: boolean; checks: Check[]; extractions: Extraction[]; canBlock: boolean; canPropose: boolean; canEditContact?: boolean; me: string;
   privacy: { consentAt: string | null; consentVersion: number | null; currentVersion: number; erasureRequestedAt: string | null; erasureReason: string | null; erasedAt: string | null; canErase: boolean; canExport: boolean }; flags: Flag[]; changeRequests: ChangeRequest[]; duplicates: Duplicate[]; canDismissDuplicate: boolean; dataEntry?: DataEntryMode; agreements: AgreementView[]; questionnaires: QuestionnaireView[]; questionnaireHistory: { id: string; questionnaireId: string; submittedAt: string; submittedByName: string | null; percent: number | null; band: string | null; requestedByName: string | null }[]; canRequestQuestionnaire: boolean; risk: { score: number; band: 'LOW' | 'MEDIUM' | 'HIGH'; signals: RiskSignal[]; lastMonitoredAt: string | null } | null; canRunRiskCheck: boolean; preReview: PreReview | null };

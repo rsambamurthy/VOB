@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { applyBranding as applyKitBranding } from '@integrata/ui';
 import { Navigate, useLocation } from 'react-router-dom';
 import { api, ApiError } from './api';
 import type { Branding, Me, Permission } from './types';
@@ -40,16 +41,5 @@ export function RequireStaff({ children }: { children: ReactNode }) {
 }
 
 const DEFAULT_BRAND = '#1f2758';
-export function applyBranding(b?: Branding) {
-  const color = b?.primaryColor && /^#[0-9a-f]{6}$/i.test(b.primaryColor) ? b.primaryColor : DEFAULT_BRAND;
-  const root = document.documentElement.style;
-  root.setProperty('--brand', color);
-  // App frame: VendorGate's default brand gets Integrata's SmartAppt colours (indigo bar, maroon accent);
-  // a workspace with its own colour gets a darker shade of it for the bar and the colour itself as accent.
-  const own = color.toLowerCase() !== DEFAULT_BRAND;
-  root.setProperty('--af-head', own ? `color-mix(in srgb, ${color} 82%, black)` : '#312e81');
-  root.setProperty('--af-accent', own ? color : '#7a210b');
-  root.setProperty('--btn', own ? color : '#2563eb');
-  root.setProperty('--focus', own ? color : '#3b82f6');
-  document.title = b?.productName ?? 'VendorGate';
-}
+/** Workspace colour and name on every screen (the rules live in the Integrata UI kit). */
+export const applyBranding = (b?: Branding) => applyKitBranding(b, { defaultBrand: DEFAULT_BRAND, title: 'VendorGate' });

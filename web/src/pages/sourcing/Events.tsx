@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { fmtDateTime, money } from '../../lib/format';
 import { Alert, Empty, Modal } from '../../components/ui';
-import { TabStrip } from '../../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 import { EventStatus, FORMAT_LABEL } from '../../components/Sourcing';
 import { useHelpContext } from '../../help/HelpPanel';
 import { useSession } from '../../lib/session';

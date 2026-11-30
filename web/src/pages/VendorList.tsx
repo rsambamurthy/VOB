@@ -8,7 +8,7 @@ import { Alert, Empty, Modal, StatusBadge } from '../components/ui';
 import { fmtDate, statusLabel } from '../lib/format';
 import type { VendorStatus, VendorSummary } from '../lib/types';
 import { FlagBadges } from '../components/Lifecycle';
-import { Pager } from '../components/Pager';
+import { Pager } from '@integrata/ui';
 
 const STATUSES: VendorStatus[] = ['INVITED', 'IN_PROGRESS', 'UNDER_REVIEW', 'SENT_BACK', 'APPROVED', 'REJECTED'];
 

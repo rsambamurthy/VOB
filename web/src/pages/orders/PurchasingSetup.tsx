@@ -4,7 +4,7 @@ import { useSession } from '../../lib/session';
 import { fmtDateTime } from '../../lib/format';
 import { Alert, Empty, Modal } from '../../components/ui';
 import { useHelpContext } from '../../help/HelpPanel';
-import { TabStrip } from '../../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 import { ApiKeysCard } from '../../components/ApiKeys';
 
 interface Entity { id: string; code: string; name: string; active: boolean }

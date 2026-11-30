@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { Alert, Empty } from '../components/ui';
-import { TabStrip } from '../components/TabStrip';
+import { TabStrip } from '@integrata/ui';
 import { fmtDate } from '../lib/format';
 
 type Filter = 'open' | 'review' | 'overdue' | 'mine' | 'closed';
