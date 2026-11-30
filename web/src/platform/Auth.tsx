@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert } from '../components/ui';
+import { RecoveryCodes, TwoStepSetup } from '@integrata/ui';
 import { AuthLayout, PasswordHint } from '../pages/auth/AuthLayout';
 import { papi, usePlatform } from './session';
 
@@ -68,8 +69,8 @@ export function PlatformMfaSetup() {
     papi('/auth/mfa/setup', { method: 'POST' }).then(setSetup).catch((e) => setError(e.message));
   }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function enable(e: React.FormEvent) {
-    e.preventDefault(); setError(undefined);
+  async function enable() {
+    setError(undefined);
     try { setCodes((await papi('/auth/mfa/enable', { body: { code } })).recoveryCodes); } catch (err: any) { setError(err.message); }
   }
   return (
@@ -77,27 +78,11 @@ export function PlatformMfaSetup() {
       {error && <Alert kind="error">{error}</Alert>}
       {codes ? (
         <div className="stack">
-          <Alert kind="success">Done. Save these recovery codes somewhere safe — each works once if you lose your phone.</Alert>
-          <div className="recovery-codes mono">{codes.map((c) => <span key={c}>{c}</span>)}</div>
-          <div className="btn-row">
-            <button className="btn btn-secondary btn-sm" onClick={() => navigator.clipboard?.writeText(codes.join('\n'))}>Copy</button>
-            <a className="btn btn-secondary btn-sm" download="vendorgate-platform-recovery-codes.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(codes.join('\n'))}`}>Download</a>
-          </div>
+          <RecoveryCodes codes={codes} filename="vendorgate-platform-recovery-codes.txt" />
           <button className="btn btn-primary btn-block" onClick={async () => { await refresh(); nav('/platform', { replace: true }); }}>I’ve saved them — continue</button>
         </div>
       ) : setup ? (
-        <form onSubmit={enable} className="mfa-setup">
-          <img src={setup.qrDataUrl} alt="QR code for your authenticator app" width={180} height={180} />
-          <div className="stack">
-            <ol className="small">
-              <li>Scan the QR code with your authenticator app.</li>
-              <li>Can’t scan? Enter this key: <code className="mono break">{setup.secret}</code></li>
-              <li>Type the 6-digit code the app shows.</li>
-            </ol>
-            <input className="otp-input" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} maxLength={6} placeholder="••••••" aria-label="Code from app" autoFocus />
-            <button className="btn btn-primary" disabled={code.length !== 6}>Turn on</button>
-          </div>
-        </form>
+        <TwoStepSetup qr={setup.qrDataUrl} secret={setup.secret} code={code} onCode={setCode} onSubmit={enable} />
       ) : !error && <div className="spinner" />}
     </AuthLayout>
   );

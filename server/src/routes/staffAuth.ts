@@ -6,9 +6,8 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { localeFor } from '../countries/registry.js';
 import { and, eq } from 'drizzle-orm';
-import QRCode from 'qrcode';
 import bcrypt from 'bcryptjs';
-import { generateSecret, generateURI, verifySync } from 'otplib';
+import { newTotp, verifyTotp as checkTotp } from '@integrata/server-kit';
 import { db, schema } from '../lib/db.js';
 import { ah, HttpError } from '../lib/http.js';
 import { checkPassword, hashPassword, passwordProblem } from '../lib/password.js';
@@ -41,10 +40,7 @@ const DUMMY_HASH = bcrypt.hashSync('timing-equaliser-not-a-password', 12);
 
 const findTenant = (slug: string) => db.query.tenants.findFirst({ where: eq(tenants.slug, slug.trim().toLowerCase()) });
 
-function verifyTotp(secretEnc: string | null, code: string) {
-  if (!secretEnc) return false;
-  return verifySync({ secret: decrypt(secretEnc), token: code, epochTolerance: 30 }).valid;
-}
+const verifyTotp = (secretEnc: string | null, code: string) => !!secretEnc && checkTotp(decrypt(secretEnc), code);
 
 function me(req: Request) {
   const s = staffCtx(req);
@@ -216,10 +212,9 @@ staffAuthRouter.post('/change-password', sensitiveLimiter, ah(async (req, res) =
 staffAuthRouter.post('/mfa/setup', ah(async (req, res) => {
   const s = requireFullSession(req);
   if (s.user.mfaEnabled) throw new HttpError(409, 'Two-factor authentication is already on');
-  const secret = generateSecret();
-  await db.update(users).set({ mfaSecretEnc: encrypt(secret) }).where(eq(users.id, s.user.id));
-  const uri = generateURI({ issuer: `${s.tenant.branding.productName ?? 'VendorGate'} (${s.tenant.slug})`, label: s.user.email, secret });
-  res.json({ secret, otpauthUrl: uri, qrDataUrl: await QRCode.toDataURL(uri, { margin: 1, width: 200 }) });
+  const t = await newTotp({ issuer: `${s.tenant.branding.productName ?? 'VendorGate'} (${s.tenant.slug})`, account: s.user.email });
+  await db.update(users).set({ mfaSecretEnc: encrypt(t.secret) }).where(eq(users.id, s.user.id));
+  res.json(t);
 }));
 
 staffAuthRouter.post('/mfa/enable', sensitiveLimiter, ah(async (req, res) => {

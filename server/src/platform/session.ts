@@ -4,7 +4,7 @@
  */
 import type { NextFunction, Request, Response } from 'express';
 import { and, eq, gt } from 'drizzle-orm';
-import { verifySync } from 'otplib';
+import { verifyTotp as checkTotp } from '@integrata/server-kit';
 import { db, schema } from '../lib/db.js';
 import { env } from '../lib/env.js';
 import { decrypt, randomToken, sha256 } from '../lib/crypto.js';
@@ -57,10 +57,7 @@ export function platformCtx(req: Request, { allowEnrol = false } = {}) {
 }
 export const requirePlatform = (req: Request, _res: Response, next: NextFunction) => { try { platformCtx(req); next(); } catch (e) { next(e); } };
 
-export function verifyTotp(secretEnc: string | null, code: string) {
-  if (!secretEnc || !/^\d{6}$/.test(code)) return false;
-  return verifySync({ secret: decrypt(secretEnc), token: code, epochTolerance: 30 }).valid;
-}
+export const verifyTotp = (secretEnc: string | null, code: string) => !!secretEnc && checkTotp(decrypt(secretEnc), code);
 
 export async function platformLog(e: { actor: string; action: string; tenantId?: string | null; detail?: unknown; ip?: string }) {
   await db.insert(platformAudit).values({ actor: e.actor, action: e.action, tenantId: e.tenantId ?? null, detail: e.detail ?? null, ip: e.ip });
