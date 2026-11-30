@@ -7,8 +7,7 @@ import { Router } from 'express';
 import { FEATURE_KEYS, isAddOn, SOURCING_FORMATS, SOURCING_FORMAT_KEYS, type SourcingFormat } from '../lib/features.js';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
-import QRCode from 'qrcode';
-import { generateSecret, generateURI } from 'otplib';
+import { newTotp } from '@integrata/server-kit';
 import { and, count, desc, eq, gte, ilike, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from '../lib/db.js';
 import { ah, HttpError } from '../lib/http.js';
@@ -85,10 +84,9 @@ platformRouter.post('/auth/mfa/verify', loginLimiter, ah(async (req, res) => {
 platformRouter.post('/auth/mfa/setup', ah(async (req, res) => {
   const p = platformCtx(req, { allowEnrol: true });
   if (p.admin.mfaEnabled) throw new HttpError(409, 'Two-factor authentication is already on');
-  const secret = generateSecret();
-  await db.update(platformAdmins).set({ mfaSecretEnc: encrypt(secret) }).where(eq(platformAdmins.id, p.admin.id));
-  const uri = generateURI({ issuer: 'VendorGate Platform', label: p.admin.email, secret });
-  res.json({ secret, otpauthUrl: uri, qrDataUrl: await QRCode.toDataURL(uri, { margin: 1, width: 200 }) });
+  const t = await newTotp({ issuer: 'VendorGate Platform', account: p.admin.email });
+  await db.update(platformAdmins).set({ mfaSecretEnc: encrypt(t.secret) }).where(eq(platformAdmins.id, p.admin.id));
+  res.json(t);
 }));
 
 platformRouter.post('/auth/mfa/enable', sensitiveLimiter, ah(async (req, res) => {

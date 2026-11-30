@@ -157,8 +157,5 @@ export function toCsvRow(v: Vendor, action: string) {
     g.tax.pan, g.tax.gstin, g.tax.tan, g.tax.cin, g.msme ? 'Y' : 'N', g.udyamNumber, g.bank.accountName, g.bank.accountNumber, g.bank.bankName, g.bank.branch, g.bank.ifsc, g.bank.swift, g.bank.iban, g.bank.country, g.paymentTerms];
 }
 
-/** RFC 4180 CSV; cells starting with = + - @ are prefixed with ' so spreadsheets don't run them as formulas. */
-export function toCsv(rows: (readonly string[])[]) {
-  const cell = (x: string) => { let v = x ?? ''; if (/^[=+\-@\t\r]/.test(v)) v = `'${v}`; return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
-  return rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
-}
+/** RFC 4180 CSV that neutralises formulas: from the Integrata server kit. */
+export { toCsv } from '@integrata/server-kit';

@@ -2,6 +2,7 @@
  * Cookie sessions for staff and vendors (separate cookies, so one browser can hold both).
  * Cookie value = random token; DB stores sha256(token). Sessions are revocable server-side.
  */
+import { csrfGuard as kitCsrfGuard } from '@integrata/server-kit';
 import { licenceStatus } from '../lib/licence.js';
 import type { Request, Response, NextFunction } from 'express';
 import { and, eq, gt, inArray } from 'drizzle-orm';
@@ -133,17 +134,12 @@ export async function loadSessions(req: Request, _res: Response, next: NextFunct
  * CSRF defence: cookie-authenticated state changes must carry X-Requested-With.
  * Browsers can't add custom headers cross-site without a CORS preflight, which we never allow.
  */
-export function csrfGuard(req: Request, _res: Response, next: NextFunction) {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  if (req.get('x-requested-with')) return next();
-  // The ERP API (/api/v1) authenticates with a bearer key and never reads cookies, so cross-site forgery doesn't apply.
-  if (req.path.startsWith('/v1/')) return next();
-  // The SAML reply is posted by the browser from the identity provider; it is checked by its own signature.
-  if (req.path === '/auth/sso/saml/acs') return next();
-  // SCIM is called server-to-server by the identity provider with a bearer token; no cookies.
-  if (req.path.startsWith('/scim/')) return next();
-  next(new HttpError(403, 'Missing X-Requested-With header'));
-}
+/**
+ * Writes need X-Requested-With (Integrata server kit); /v1 (bearer keys) is exempt in the kit. Also exempt: the SAML
+ * reply (posted by the browser from the identity provider, checked by its own signature) and SCIM (server-to-server
+ * with a bearer token; no cookies).
+ */
+export const csrfGuard = kitCsrfGuard({ exempt: (p) => p === '/auth/sso/saml/acs' || p.startsWith('/scim/') });
 
 /** Support sessions can look but not change anything (sign-out is the only write allowed). */
 export function supportReadOnly(req: Request, _res: Response, next: NextFunction) {

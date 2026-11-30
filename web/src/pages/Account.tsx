@@ -3,6 +3,14 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { Alert } from '../components/ui';
+import { TwoStepCard, type TwoStepApi } from '@integrata/ui';
+
+/** The calls the kit's two-factor card makes. */
+const twoStepApi: TwoStepApi = {
+  setup: async () => { const r = await api('/auth/mfa/setup', { method: 'POST' }); return { qr: r.qrDataUrl, secret: r.secret }; },
+  enable: async (code) => (await api('/auth/mfa/enable', { body: { code } })).recoveryCodes,
+  disable: async (body) => { await api('/auth/mfa/disable', { body }); },
+};
 import { PasswordHint } from './auth/AuthLayout';
 import { fmtDateTime } from '../lib/format';
 
@@ -14,76 +22,11 @@ export function Account() {
     <div className="page narrow-page">
       <header className="page-head"><div><h1>My account</h1><p className="muted">{me.user.email} · {me.tenant.name} ({me.tenant.slug})</p></div></header>
       {me.mfaSetupRequired && <Alert kind="warning"><strong>{me.tenant.name}</strong> requires two-factor authentication. Set it up below to continue.</Alert>}
-      <MfaCard enabled={me.user.mfaEnabled} required={!!me.tenant.settings.requireMfa} onChange={refresh} autoStart={params.get('setup') === '1'} />
+      <TwoStepCard enabled={me.user.mfaEnabled} required={!!me.tenant.settings.requireMfa} onChange={refresh} autoStart={params.get('setup') === '1'} api={twoStepApi} />
       {!me.mfaSetupRequired && <OutOfOfficeCard />}
       {!me.mfaSetupRequired && <PasswordCard />}
       {!me.mfaSetupRequired && <SessionsCard />}
     </div>
-  );
-}
-
-function MfaCard({ enabled, required, onChange, autoStart }: { enabled: boolean; required: boolean; onChange: () => Promise<unknown>; autoStart: boolean }) {
-  const [setup, setSetup] = useState<{ secret: string; qrDataUrl: string }>();
-  const [code, setCode] = useState('');
-  const [codes, setCodes] = useState<string[]>();
-  const [disable, setDisable] = useState({ password: '', code: '' });
-  const [showDisable, setShowDisable] = useState(false);
-  const [error, setError] = useState<string>();
-
-  async function start() { setError(undefined); try { setSetup(await api('/auth/mfa/setup', { method: 'POST' })); } catch (e: any) { setError(e.message); } }
-  useEffect(() => { if (autoStart && !enabled) start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function enable(e: React.FormEvent) {
-    e.preventDefault(); setError(undefined);
-    try { const r = await api('/auth/mfa/enable', { body: { code } }); setCodes(r.recoveryCodes); setSetup(undefined); setCode(''); }
-    catch (err: any) { setError(err.message); }
-  }
-  async function turnOff(e: React.FormEvent) {
-    e.preventDefault(); setError(undefined);
-    try { await api('/auth/mfa/disable', { body: disable }); setShowDisable(false); await onChange(); } catch (err: any) { setError(err.message); }
-  }
-
-  return (
-    <section className="card pad section-card">
-      <div className="row-between"><h3>Two-factor authentication</h3>{enabled && !codes ? <span className="badge badge-approved">On</span> : !codes && <span className="badge">Off</span>}</div>
-      <p className="muted small">Protects your account with a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Password…).</p>
-      {error && <Alert kind="error">{error}</Alert>}
-      {codes ? (
-        <>
-          <Alert kind="success">Two-factor authentication is on. Save these recovery codes somewhere safe — each can be used once if you lose your phone.</Alert>
-          <div className="recovery-codes mono">{codes.map((c) => <span key={c}>{c}</span>)}</div>
-          <div className="btn-row">
-            <button className="btn btn-secondary btn-sm" onClick={() => navigator.clipboard?.writeText(codes.join('\n'))}>Copy</button>
-            <a className="btn btn-secondary btn-sm" download="recovery-codes.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(codes.join('\n'))}`}>Download</a>
-            <button className="btn btn-primary btn-sm" onClick={async () => { setCodes(undefined); await onChange(); }}>I’ve saved them</button>
-          </div>
-        </>
-      ) : enabled ? (
-        !required && (showDisable ? (
-          <form onSubmit={turnOff} className="inline-form">
-            <input type="password" placeholder="Password" value={disable.password} onChange={(e) => setDisable({ ...disable, password: e.target.value })} aria-label="Password" />
-            <input placeholder="6-digit code" value={disable.code} onChange={(e) => setDisable({ ...disable, code: e.target.value })} aria-label="Authenticator code" />
-            <button className="btn btn-danger btn-sm">Turn off</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowDisable(false)}>Cancel</button>
-          </form>
-        ) : <button className="btn btn-secondary btn-sm" onClick={() => setShowDisable(true)}>Turn off…</button>)
-      ) : setup ? (
-        <form onSubmit={enable} className="mfa-setup">
-          <img src={setup.qrDataUrl} alt="QR code for your authenticator app" width={180} height={180} />
-          <div className="stack">
-            <ol className="small">
-              <li>Scan the QR code with your authenticator app.</li>
-              <li>Can’t scan? Enter this key: <code className="mono break">{setup.secret}</code></li>
-              <li>Type the 6-digit code the app shows.</li>
-            </ol>
-            <input className="otp-input" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} maxLength={6} placeholder="••••••" aria-label="Code from app" autoFocus />
-            <button className="btn btn-primary" disabled={code.length !== 6}>Turn on</button>
-          </div>
-        </form>
-      ) : (
-        <button className="btn btn-primary btn-sm" onClick={start}>Set up two-factor authentication</button>
-      )}
-    </section>
   );
 }
 

@@ -1,14 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { db } from './lib/db.js';
-import express, { type NextFunction, type Request, type Response } from 'express';
-import helmet from 'helmet';
+import express from 'express';
+import { securityHeaders, healthHandler, noStore, errorHandler } from '@integrata/server-kit';
 import { moduleGuard } from './lib/modules.js';
 import cookieParser from 'cookie-parser';
 import { pinoHttp } from 'pino-http';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ZodError } from 'zod';
 import multer from 'multer';
 import { env } from './lib/env.js';
 import { logger } from './lib/logger.js';
@@ -63,20 +62,7 @@ export function createApp() {
   const app = express();
   if (env.trustProxy) app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(helmet({
-    contentSecurityPolicy: {
-      directives: {
-        'default-src': ["'self'"],
-        'script-src': ["'self'"],
-        'style-src': ["'self'", "'unsafe-inline'"],
-        'font-src': ["'self'", 'data:'],
-        'img-src': ["'self'", 'data:', 'https:'],
-        'connect-src': ["'self'"],
-        'frame-ancestors': ["'none'"],
-        'upgrade-insecure-requests': env.isProd ? [] : null,
-      },
-    },
-  }));
+  app.use(securityHeaders({ https: env.isProd }));
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => !req.url?.startsWith('/api') || req.url === '/api/health' } }));
   // E-signature provider webhooks and signers coming back from the provider: raw body, before JSON parsing and CSRF.
   app.use('/api/esign', esignRouter);
@@ -106,12 +92,9 @@ export function createApp() {
   app.use(cookieParser());
 
   // Used by Railway / load balancers: 200 only when the database answers.
-  app.get('/api/health', async (_req, res) => {
-    try { await db.execute(sql`select 1`); res.json({ ok: true, version: env.version, mode: env.onPrem ? 'onprem' : 'cloud' }); }
-    catch { res.status(503).json({ ok: false, error: 'database unavailable' }); }
-  });
+  app.get('/api/health', healthHandler({ check: () => db.execute(sql`select 1`), version: env.version, info: { mode: env.onPrem ? 'onprem' : 'cloud' } }));
   // API answers carry personal and commercial data: never stored by browsers or shared caches. (Files set their own.)
-  app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  app.use('/api', noStore);
   app.use('/api', apiLimiter, csrfGuard, loadSessions, supportReadOnly, licenceGuard, loadPlatformSession, moduleGuard);
   // On-prem: one customer's installation — no platform console, self-service sign-up or subscription billing.
   if (env.onPrem) for (const path of ['/api/platform', '/api/signup', '/api/admin/billing']) app.use(path, (_req, _res, next) => next(new HttpError(404, 'Not available in this installation', undefined, 'NOT_ONPREM')));
@@ -168,25 +151,16 @@ export function createApp() {
     app.get('*', (_req, res) => res.sendFile(path.join(webDist, 'index.html')));
   }
 
-  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  app.use(errorHandler({
+    logger,
     // Supplier screens in Arabic send X-Lang: ar; their error messages come back in Arabic.
-    const lang = req.get('x-lang') === 'ar' && /^\/api\/(vendor|vendor-auth|help|documents|agreements|apply)(\/|$)/.test(req.originalUrl) ? 'ar' : 'en';
-    const tx = (s: string) => translateMessage(s, lang);
-    const txDetails = (d: unknown) => (lang === 'en' || !Array.isArray(d) ? d : d.map((x) => (x && typeof x === 'object' ? { ...x, ...('message' in x && typeof x.message === 'string' ? { message: tx(x.message) } : {}), ...('label' in x && typeof x.label === 'string' ? { label: tx(x.label) } : {}) } : x)));
-    // At most 20 problems back: a huge invalid body must not turn into a huge error response.
-    if (err instanceof ZodError) return res.status(400).json({ error: tx(err.issues[0]?.message ?? 'Invalid input'), details: txDetails(err.issues.slice(0, 20)) });
-    if (err instanceof HttpError) return res.status(err.status).json({ error: tx(err.message), details: txDetails(err.details), code: err.code });
-    if (err instanceof multer.MulterError) return res.status(400).json({ error: tx(err.code === 'LIMIT_FILE_SIZE' ? 'File is larger than 5 MB' : err.message) });
-    // Request bodies that are too large or not valid JSON are the caller's mistake, not a server error.
-    const bodyErr = err as { type?: string; status?: number };
-    // An update with no fields to change (e.g. an empty PATCH) is a bad request.
-    if (err instanceof Error && err.message === 'No values to set') return res.status(400).json({ error: tx('Nothing to change.') });
-    if (bodyErr?.type === 'entity.too.large') return res.status(413).json({ error: tx('The request is too large.') });
-    // A malformed address (e.g. /vendors/%ff) can't be decoded: Express marks it 400.
-    if (err instanceof URIError || (bodyErr?.status === 400 && /decode param/i.test((err as Error)?.message ?? ''))) return res.status(400).json({ error: tx('The address is not valid.') });
-    if (bodyErr?.type === 'entity.parse.failed' || bodyErr?.type === 'encoding.unsupported' || bodyErr?.type === 'charset.unsupported') return res.status(400).json({ error: tx('The request could not be read.') });
-    req.log?.error({ err }, 'unhandled error');
-    res.status(500).json({ error: 'Something went wrong' });
-  });
+    translate: (m, req) => translateMessage(m, req.get('x-lang') === 'ar' && /^\/api\/(vendor|vendor-auth|help|documents|agreements|apply)(\/|$)/.test(req.originalUrl) ? 'ar' : 'en'),
+    map: (err) => {
+      if (err instanceof multer.MulterError) return new HttpError(400, err.code === 'LIMIT_FILE_SIZE' ? 'File is larger than 5 MB' : err.message);
+      // An update with no fields to change (e.g. an empty PATCH) is a bad request.
+      if (err instanceof Error && err.message === 'No values to set') return new HttpError(400, 'Nothing to change.');
+      return undefined;
+    },
+  }));
   return app;
 }

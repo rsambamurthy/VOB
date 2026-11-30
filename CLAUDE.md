@@ -17,6 +17,11 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
 - VendorGate is the reference implementation; its code is where the kits are extracted from (rollout steps 2–4).
 - Tables and code keep the word `vendor`; screens move to "Supplier" (GLOSSARY.md).
 - Webhooks keep the `X-VendorGate-*` headers alongside `X-Integrata-*` until customers have moved.
+- Server set-up comes from `@integrata/server-kit`: logger (`lib/logger.ts`), `HttpError` / `ah` (`lib/http.ts`), Excel
+  helpers (`lib/excel.ts`), `toCsv` (`lib/erpMapper.ts`), LibreOffice (`integrations/office`), job queue (`jobs/queue.ts`),
+  TOTP, security headers, `no-store`, CSRF guard, `/api/health` and the error handler (`app.ts`). Those VendorGate files
+  only re-export or configure the kit — change behaviour in the kit, not here. The two-factor card, set-up step and
+  recovery codes come from `@integrata/ui` (`TwoStepCard`, `TwoStepSetup`, `RecoveryCodes`).
 - `@integrata/ui` is loaded first in `web/src/main.tsx`. The frame, NavIcon, Modal / Alert / Empty, Pager, TabStrip, buttons,
   alerts, tabs, badges and their CSS live in the kit — change them there, not here. VendorGate's own CSS keeps the old
   variable names (`--brand`, `--ink`, `--af-*`, `--btn`…) as aliases of the kit's `--ig-*` tokens; new CSS uses `--ig-*`.

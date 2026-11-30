@@ -248,5 +248,9 @@
   "The request could not be read.": "تعذّرت قراءة الطلب.",
   "Nothing to change.": "لا يوجد ما يتم تغييره.",
   "Too many wrong codes. Try again tomorrow, or ask the buyer to send your invitation again.": "عدد كبير جدًا من الرموز الخاطئة. حاولوا مرة أخرى غدًا، أو اطلبوا من المشتري إعادة إرسال الدعوة.",
-  "Too many codes requested. Please try again in an hour.": "تم طلب عدد كبير جدًا من الرموز. يرجى المحاولة بعد ساعة."
+  "Too many codes requested. Please try again in an hour.": "تم طلب عدد كبير جدًا من الرموز. يرجى المحاولة بعد ساعة.",
+  "Something went wrong. Please try again.": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
+  "The file is too large.": "الملف كبير جدًا.",
+  "The upload could not be read.": "تعذّرت قراءة الملف المرفوع.",
+  "This isn’t an Excel (.xlsx) file that can be read.": "هذا ليس ملف Excel ‏(.xlsx) يمكن قراءته."
 }
