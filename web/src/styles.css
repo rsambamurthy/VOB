@@ -141,7 +141,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .guide-step { margin-bottom: 14px; } .guide-step p { margin: 0; color: var(--ink-2); }
 
 /* Modal */
-.modal-body { padding: 18px; overflow: auto; }
 .code { background: #1e1a24; color: #e8e2ef; padding: 14px; border-radius: 8px; font-size: 12px; overflow: auto; max-height: 55vh; }
 
 /* Login */
