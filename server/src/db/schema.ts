@@ -1073,6 +1073,52 @@ export const apiKeys = pgTable('api_keys', {
   createdAt: createdAt(),
 });
 
+/** Idempotency-Key answers on /api/v1 writes, kept 24 hours (the API kit's IdempotencyStore). */
+export const apiIdempotency = pgTable('api_idempotency', {
+  tenantId: tenantId(),
+  key: text('key').notNull(),
+  requestHash: text('request_hash').notNull(),
+  /** null while the first request is still being processed */
+  status: integer('status'),
+  body: jsonb('body'),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.key] }), index('api_idem_created_idx').on(t.createdAt)]);
+
+/**
+ * Webhooks (Administration → Integrations): other systems — another Integrata product such as Quayly, or the customer's
+ * own — receive signed events (`X-Integrata-*`, the API kit's envelope). Separate from the ERP connector.
+ */
+export const webhookEndpoints = pgTable('webhook_endpoints', {
+  id: id(), tenantId: tenantId(),
+  name: text('name').notNull(),
+  url: text('url').notNull(),
+  events: jsonb('events').$type<string[]>().notNull().default([]),
+  /** Signing secret, sealed (lib/crypto encrypt); shown once when created. */
+  secretEnc: text('secret_enc').notNull(),
+  active: boolean('active').notNull().default(true),
+  createdById: text('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}, (t) => [index('webhook_endpoints_tenant_idx').on(t.tenantId)]);
+
+/** One row per event per endpoint: the delivery log with retries. */
+export const webhookDeliveries = pgTable('webhook_deliveries', {
+  id: id(), tenantId: tenantId(),
+  endpointId: text('endpoint_id').notNull().references(() => webhookEndpoints.id, { onDelete: 'cascade' }),
+  eventId: text('event_id').notNull(),
+  event: text('event').notNull(),
+  /** The exact JSON sent (the envelope). */
+  body: jsonb('body').notNull(),
+  /** PENDING · SENT · FAILED (will retry) · GAVE_UP */
+  status: text('status').notNull().default('PENDING'),
+  attempts: integer('attempts').notNull().default(0),
+  httpStatus: integer('http_status'),
+  error: text('error'),
+  response: text('response'),
+  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index('webhook_deliveries_endpoint_idx').on(t.endpointId, t.createdAt), index('webhook_deliveries_retry_idx').on(t.status, t.nextAttemptAt)]);
+
 export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
 export type PoLine = typeof poLines.$inferSelect;
 

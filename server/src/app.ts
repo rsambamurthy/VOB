@@ -33,6 +33,7 @@ import { metaRouter } from './routes/meta.js';
 import { reportsRouter } from './routes/reports.js';
 import { staffRouter } from './routes/staff.js';
 import { adminRouter } from './routes/admin.js';
+import { webhooksRouter } from './routes/webhooks.js';
 import { vendorRouter } from './routes/vendorPortal.js';
 import { documentsRouter } from './routes/documents.js';
 import { agreementsRouter } from './routes/agreements.js';
@@ -129,9 +130,11 @@ export function createApp() {
   app.use('/api/admin/contracts', contractsAdminRouter);
   app.use('/api/admin/invoices', invoicesAdminRouter);
   app.use('/api/admin/algorithms', algorithmsRouter);
+  app.use('/api/admin/webhooks', webhooksRouter);
   // API keys for the ERP: Purchasing setup has them too; here for workspaces whose ERP talks to VendorGate for invoices.
   app.use('/api/admin/api-keys', (req, _res, next) => { const t = req.staff?.tenant; if (t && !hasFeature(t, 'collab') && !invoicesOn(t)) return next(new HttpError(404, 'Not found')); next(); }, apiKeysRouter);
   app.use('/api/admin', adminRouter);
+  app.get('/api/v1/openapi.json', async (_req, res) => { res.json((await import('./routes/openApi.js')).apiDocument()); });
   app.use('/api/v1', erpApiRouter);
   app.use('/api/vendor/orders', supplierOrdersRouter);
   app.use('/api/vendor/collab', supplierCollabRouter);

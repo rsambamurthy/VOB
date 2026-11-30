@@ -337,6 +337,13 @@
       "when": 1795238501566,
       "tag": "0047_invoices_step2",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796068577447,
+      "tag": "0048_api_kit",
+      "breakpoints": true
     }
   ]
 }

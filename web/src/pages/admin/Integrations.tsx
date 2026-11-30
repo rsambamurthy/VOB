@@ -1,3 +1,4 @@
+import { WebhooksCard } from '../../components/Webhooks';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/session';
@@ -129,6 +130,7 @@ export function Integrations() {
           </>}
         </Card>
       </div>
+      {me.plan?.features.collab && <WebhooksCard />}
     </div>
   );
 }

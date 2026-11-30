@@ -16,7 +16,8 @@ import { z } from 'zod';
 import { and, asc, desc, eq, gt, inArray, isNull, or } from 'drizzle-orm';
 import { db, schema } from '../lib/db.js';
 import { ah, HttpError } from '../lib/http.js';
-import { sha256 } from '../lib/crypto.js';
+import { bearerAuth, idempotency } from '@integrata/api-kit';
+import { idempotencyStore } from '../services/apiIdempotency.js';
 import { hasFeature } from '../services/limits.js';
 import { importPurchaseOrders } from '../services/orders/importer.js';
 import { oracleList, oracleToCanonical } from '../services/orders/oracle.js';
@@ -25,24 +26,49 @@ import { recordReceipts } from '../services/collab/shipments.js';
 import { recordPayments } from '../services/collab/invoices.js';
 
 const { apiKeys, tenants, purchaseOrders, poLines, shipments, shipmentLines, supplierInvoices, supplierInvoiceLines, vendors } = schema;
+const listOf = (body: unknown, key: string) => (Array.isArray(body) ? body : Array.isArray((body as any)?.[key]) ? (body as any)[key] : body && typeof body === 'object' ? [body] : []);
+const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const amount = z.coerce.number().min(0).max(1e13);
+
+/* Inputs of the public API — checked by the routes and described in /api/v1/openapi.json (one definition each). */
+export const SinceQuery = z.object({ since: z.string().datetime({ offset: true }) });
+export const InvoicesQuery = SinceQuery.extend({ status: z.enum(['SUBMITTED', 'EXCEPTION', 'APPROVED', 'REJECTED', 'PARTLY_PAID', 'PAID']).default('APPROVED') });
+export const Receipt = z.object({
+  erpId: z.string().trim().min(1).max(100), poNumber: z.string().trim().max(100).optional(), poErpId: z.string().trim().max(100).optional(),
+  lineErpId: z.string().trim().max(100).optional().nullable(), lineNo: z.coerce.number().int().optional().nullable(),
+  receiptNumber: z.string().trim().min(1).max(100), receiptDate: dateStr.optional().nullable(), quantity: amount, shipmentNumber: z.string().trim().max(40).optional().nullable(),
+});
+export const InvoiceUpdate = z.object({ erpInvoiceId: z.string().trim().min(1).max(100).optional(), dueDate: dateStr.optional() });
+export const codesBody = (kinds: readonly string[]) => z.object({ kind: z.enum(kinds as [string, ...string[]]), full: z.boolean().default(false),
+  codes: z.array(z.object({ code: z.string().trim().min(1).max(120), name: z.string().trim().max(200).default(''), parent: z.string().trim().max(120).optional().nullable(), enabled: z.boolean().default(true) })).max(20000) });
+export const Payment = z.object({
+  erpId: z.string().trim().min(1).max(100), supplierCode: z.string().trim().min(1).max(100), reference: z.string().trim().min(1).max(100), paymentDate: dateStr,
+  method: z.string().trim().max(40).optional().nullable(), currency: z.string().trim().length(3), amount, withheld: amount.optional().nullable(), notes: z.string().max(500).optional().nullable(),
+  invoices: z.array(z.object({ invoiceNumber: z.string().trim().min(1).max(40), amount, withheld: amount.optional().nullable() })).min(1).max(500),
+});
+
 export const erpApiRouter = Router();
 
 declare global { namespace Express { interface Request { apiTenant?: Tenant; apiKeyName?: string } } }
 
-erpApiRouter.use(ah(async (req: Request, _res: Response, next: NextFunction) => {
-  const m = /^Bearer\s+(vg_[A-Za-z0-9_-]+)$/.exec(req.get('authorization') ?? '');
-  if (!m) throw new HttpError(401, 'Send your API key as: Authorization: Bearer vg_…');
-  const key = await db.query.apiKeys.findFirst({ where: and(eq(apiKeys.keyHash, sha256(m[1])), isNull(apiKeys.revokedAt)) });
-  if (!key) throw new HttpError(401, 'This API key is not valid or has been revoked');
-  const t = await db.query.tenants.findFirst({ where: eq(tenants.id, key.tenantId) });
-  if (!t || t.status !== 'ACTIVE') throw new HttpError(403, 'This workspace is not active');
-  // Purchase orders (collab) and the Invoices add-on both use this API; order endpoints check collab below.
-  const { invoicesOn } = await import('../services/invoices/config.js');
-  if (!hasFeature(t, 'collab') && !invoicesOn(t)) throw new HttpError(403, 'Supplier collaboration isn’t included in this workspace’s plan', undefined, 'PLAN_LIMIT');
-  if (!key.lastUsedAt || Date.now() - key.lastUsedAt.getTime() > 60_000) await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, key.id));
-  req.apiTenant = t; req.apiKeyName = key.name;
-  next();
+// Workspace API key (Authorization: Bearer vg_…), checked by the API kit; the workspace must be active and have a product that uses this API.
+erpApiRouter.use(bearerAuth({
+  prefix: 'vg',
+  lookup: async (hash) => {
+    const key = await db.query.apiKeys.findFirst({ where: and(eq(apiKeys.keyHash, hash), isNull(apiKeys.revokedAt)) });
+    if (!key) return null;
+    const t = await db.query.tenants.findFirst({ where: eq(tenants.id, key.tenantId) });
+    if (!t || t.status !== 'ACTIVE') throw new HttpError(403, 'This workspace is not active');
+    // Purchase orders (collab) and the Invoices add-on both use this API; order endpoints check collab below.
+    const { invoicesOn } = await import('../services/invoices/config.js');
+    if (!hasFeature(t, 'collab') && !invoicesOn(t)) throw new HttpError(403, 'Supplier collaboration isn’t included in this workspace’s plan', undefined, 'PLAN_LIMIT');
+    if (!key.lastUsedAt || Date.now() - key.lastUsedAt.getTime() > 60_000) await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, key.id));
+    return { tenant: t, name: key.name };
+  },
+  attach: (req, p) => { req.apiTenant = p.tenant; req.apiKeyName = p.name; },
 }));
+// Writes with an Idempotency-Key header: the same key within 24 hours gets the first answer again (per workspace).
+erpApiRouter.use(idempotency({ store: idempotencyStore, scope: (req) => req.apiTenant!.id }));
 
 /** Order endpoints need purchase orders in the plan (invoice results, code lists and payments work with the Invoices add-on alone). */
 erpApiRouter.use(['/purchase-orders', '/acknowledgements', '/receipts', '/shipments'], (req: Request, _res: Response, next: NextFunction) => {
@@ -78,29 +104,23 @@ erpApiRouter.get('/purchase-orders/:poNumber', ah(async (req, res) => {
 
 erpApiRouter.get('/acknowledgements', ah(async (req, res) => {
   const t = req.apiTenant!;
-  const { since } = z.object({ since: z.string().datetime({ offset: true }) }).parse(req.query);
+  const { since } = SinceQuery.parse(req.query);
   const lines = await db.select({ l: poLines, po: purchaseOrders }).from(poLines).innerJoin(purchaseOrders, eq(purchaseOrders.id, poLines.poId))
     .where(and(eq(poLines.tenantId, t.id), inArray(poLines.acceptance, ['ACCEPTED', 'AUTO_ACCEPTED']), gt(poLines.acceptedAt, new Date(since)))).orderBy(asc(poLines.acceptedAt)).limit(2000);
   res.json(lines.map(({ l, po }) => ({ poErpId: po.erpId, poNumber: po.poNumber, revision: po.revision, lineErpId: l.erpId, lineNo: l.lineNo, acceptance: l.acceptance, acceptedAt: l.acceptedAt, acceptedBy: l.acceptedBy, note: l.acceptNote })));
 }));
 
-const listOf = (body: unknown, key: string) => (Array.isArray(body) ? body : Array.isArray((body as any)?.[key]) ? (body as any)[key] : body && typeof body === 'object' ? [body] : []);
-const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const amount = z.coerce.number().min(0).max(1e13);
+
 
 erpApiRouter.post('/receipts', ah(async (req, res) => {
-  const items = z.array(z.object({
-    erpId: z.string().trim().min(1).max(100), poNumber: z.string().trim().max(100).optional(), poErpId: z.string().trim().max(100).optional(),
-    lineErpId: z.string().trim().max(100).optional().nullable(), lineNo: z.coerce.number().int().optional().nullable(),
-    receiptNumber: z.string().trim().min(1).max(100), receiptDate: dateStr.optional().nullable(), quantity: amount, shipmentNumber: z.string().trim().max(40).optional().nullable(),
-  })).min(1, 'Send one receipt, an array, or { "receipts": [ … ] }').max(2000).parse(listOf(req.body, 'receipts'));
+  const items = z.array(Receipt).min(1, 'Send one receipt, an array, or { "receipts": [ … ] }').max(2000).parse(listOf(req.body, 'receipts'));
   const r = await recordReceipts(req.apiTenant!, items);
   res.status(r.errors.length && !r.recorded ? 422 : 200).json(r);
 }));
 
 erpApiRouter.get('/shipments', ah(async (req, res) => {
   const t = req.apiTenant!;
-  const { since } = z.object({ since: z.string().datetime({ offset: true }) }).parse(req.query);
+  const { since } = SinceQuery.parse(req.query);
   const rows = await db.select({ s: shipments, po: purchaseOrders }).from(shipments).innerJoin(purchaseOrders, eq(purchaseOrders.id, shipments.poId))
     .where(and(eq(shipments.tenantId, t.id), or(gt(shipments.createdAt, new Date(since)), gt(shipments.cancelledAt, new Date(since))))).orderBy(asc(shipments.createdAt)).limit(1000);
   const lines = rows.length ? await db.select({ sl: shipmentLines, l: poLines }).from(shipmentLines).innerJoin(poLines, eq(poLines.id, shipmentLines.lineId)).where(inArray(shipmentLines.shipmentId, rows.map((r) => r.s.id))) : [];
@@ -111,7 +131,7 @@ erpApiRouter.get('/shipments', ah(async (req, res) => {
 
 erpApiRouter.get('/invoices', ah(async (req, res) => {
   const t = req.apiTenant!;
-  const q = z.object({ since: z.string().datetime({ offset: true }), status: z.enum(['SUBMITTED', 'EXCEPTION', 'APPROVED', 'REJECTED', 'PARTLY_PAID', 'PAID']).default('APPROVED') }).parse(req.query);
+  const q = InvoicesQuery.parse(req.query);
   const since = new Date(q.since);
   // Portal (PO) invoices; Invoices add-on invoices reach the ERP as messages (services/invoices/erp.ts).
   const rows = await db.select({ i: supplierInvoices, po: purchaseOrders, vendorCode: vendors.code }).from(supplierInvoices).innerJoin(purchaseOrders, eq(purchaseOrders.id, supplierInvoices.poId)).innerJoin(vendors, eq(vendors.id, supplierInvoices.vendorId))
@@ -124,7 +144,7 @@ erpApiRouter.get('/invoices', ah(async (req, res) => {
 
 erpApiRouter.put('/invoices/:id', ah(async (req, res) => {
   const t = req.apiTenant!;
-  const b = z.object({ erpInvoiceId: z.string().trim().min(1).max(100).optional(), dueDate: dateStr.optional() }).refine((x) => x.erpInvoiceId || x.dueDate, 'Send erpInvoiceId and/or dueDate').parse(req.body);
+  const b = InvoiceUpdate.refine((x) => x.erpInvoiceId || x.dueDate, 'Send erpInvoiceId and/or dueDate').parse(req.body);
   const [row] = await db.update(supplierInvoices).set(b).where(and(eq(supplierInvoices.tenantId, t.id), eq(supplierInvoices.id, req.params.id))).returning();
   if (!row) throw new HttpError(404, 'No invoice with that id');
   res.json({ id: row.id, erpInvoiceId: row.erpInvoiceId, dueDate: row.dueDate });
@@ -142,17 +162,12 @@ erpApiRouter.post('/invoice-codes', ah(async (req, res) => {
   const { CODE_KIND_KEYS, upsertCodes } = await import('../services/invoices/codes.js');
   const { invoicesOn } = await import('../services/invoices/config.js');
   if (!invoicesOn(req.apiTenant!)) throw new HttpError(404, 'Invoices isn’t switched on for this workspace');
-  const b = z.object({ kind: z.enum(CODE_KIND_KEYS as [string, ...string[]]), full: z.boolean().default(false),
-    codes: z.array(z.object({ code: z.string().trim().min(1).max(120), name: z.string().trim().max(200).default(''), parent: z.string().trim().max(120).optional().nullable(), enabled: z.boolean().default(true) })).max(20000) }).parse(req.body);
+  const b = codesBody(CODE_KIND_KEYS).parse(req.body);
   res.json(await upsertCodes(req.apiTenant!, b.kind as never, b.codes, 'ERP', { full: b.full }));
 }));
 
 erpApiRouter.post('/payments', ah(async (req, res) => {
-  const items = z.array(z.object({
-    erpId: z.string().trim().min(1).max(100), supplierCode: z.string().trim().min(1).max(100), reference: z.string().trim().min(1).max(100), paymentDate: dateStr,
-    method: z.string().trim().max(40).optional().nullable(), currency: z.string().trim().length(3), amount, withheld: amount.optional().nullable(), notes: z.string().max(500).optional().nullable(),
-    invoices: z.array(z.object({ invoiceNumber: z.string().trim().min(1).max(40), amount, withheld: amount.optional().nullable() })).min(1).max(500),
-  })).min(1, 'Send one payment, an array, or { "payments": [ … ] }').max(500).parse(listOf(req.body, 'payments'));
+  const items = z.array(Payment).min(1, 'Send one payment, an array, or { "payments": [ … ] }').max(500).parse(listOf(req.body, 'payments'));
   const r = await recordPayments(req.apiTenant!, items);
   res.status(r.failed && !(r.created + r.unchanged) ? 422 : 200).json(r);
 }));

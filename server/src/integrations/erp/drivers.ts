@@ -7,9 +7,8 @@
  *  webhook — POST a signed JSON event to any URL. Signature: HMAC-SHA256 over "<timestamp>.<body>".
  *  csv     — one CSV file per event, kept for download or uploaded over SFTP.
  */
+import { checkTarget, webhookHeaders } from '@integrata/api-kit';
 import crypto from 'node:crypto';
-import dns from 'node:dns/promises';
-import net from 'node:net';
 import type { Vendor } from '../../db/schema.js';
 import { env } from '../../lib/env.js';
 import { CSV_COLUMNS, toCsv, toCsvRow, toGenericVendor, toOracleSupplier } from '../../lib/erpMapper.js';
@@ -41,26 +40,17 @@ export class ErpError extends Error {
 
 /* ---------- outbound safety ---------- */
 
-function privateIp(ip: string) {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
-  }
-  const x = ip.toLowerCase();
-  return x === '::1' || x === '::' || x.startsWith('fc') || x.startsWith('fd') || x.startsWith('fe80') || x.startsWith('::ffff:127.') || x.startsWith('::ffff:10.') || x.startsWith('::ffff:192.168.');
-}
+/** Headers as shown in the message log: the signature is never shown. */
+export const hideSignature = (h: Record<string, string>) => Object.fromEntries(Object.entries(h).map(([k, v]) => [k, /signature$/i.test(k) ? 'sha256=•••' : v]));
 
-/** In production, only https and only public addresses (unless ERP_ALLOW_PRIVATE_HOSTS=true for on-prem ERPs). */
+/** In production, only https and only public addresses (unless ERP_ALLOW_PRIVATE_HOSTS=true for on-prem ERPs) — the API kit's rule. */
 export async function assertSafeTarget(raw: string) {
-  let u: URL;
-  try { u = new URL(raw); } catch { throw new ErpError('The ERP URL is not a valid address'); }
-  if (!['https:', 'http:'].includes(u.protocol)) throw new ErpError('The ERP URL must start with https://');
-  if (!env.isProd) return u;
-  if (u.protocol !== 'https:') throw new ErpError('The ERP URL must use https:// in production');
-  if (env.int.ERP_ALLOW_PRIVATE_HOSTS === 'true') return u;
-  const addrs = net.isIP(u.hostname) ? [u.hostname] : (await dns.lookup(u.hostname, { all: true })).map((a) => a.address);
-  if (addrs.some(privateIp)) throw new ErpError('The ERP URL points to a private network address. Set ERP_ALLOW_PRIVATE_HOSTS=true if your ERP is on-premises.');
-  return u;
+  const bad = await checkTarget(raw, { requireHttps: env.isProd, allowPrivate: !env.isProd || env.int.ERP_ALLOW_PRIVATE_HOSTS === 'true' });
+  if (bad === 'INVALID') throw new ErpError('The ERP URL is not a valid address');
+  if (bad === 'NOT_HTTP') throw new ErpError('The ERP URL must start with https://');
+  if (bad === 'NOT_HTTPS') throw new ErpError('The ERP URL must use https:// in production');
+  if (bad === 'PRIVATE') throw new ErpError('The ERP URL points to a private network address. Set ERP_ALLOW_PRIVATE_HOSTS=true if your ERP is on-premises.');
+  return new URL(raw);
 }
 
 export const post = (url: string, body: string, headers: Record<string, string>) => request('POST', url, body, headers);
@@ -142,14 +132,12 @@ export async function send(conn: Connection, v: Vendor, event: ErpEvent, ctx: { 
     const occurredAt = new Date().toISOString();
     const body = { id: ctx.syncId, event: WEBHOOK_EVENTS[event], occurredAt, workspace: ctx.tenantSlug, vendor: toGenericVendor(v) };
     const json = JSON.stringify(body);
-    const ts = String(Math.floor(Date.now() / 1000));
-    const headers: Record<string, string> = { 'Content-Type': 'application/json', 'User-Agent': 'VendorGate-Webhook/1', 'X-VendorGate-Event': body.event, 'X-VendorGate-Delivery': ctx.syncId, 'X-VendorGate-Timestamp': ts };
-    const result: SendResult = { target: c.url, request: { body, headers: { ...headers, 'X-VendorGate-Signature': 'sha256=•••' } } };
+    const shown = hideSignature(webhookHeaders({ secret: 'x', body: json, event: body.event, delivery: ctx.syncId, product: 'VendorGate', legacy: 'VendorGate' }));
+    const result: SendResult = { target: c.url, request: { body, headers: shown } };
     if (conn.testMode) return result;
     if (!c.url) throw new ErpError('Set the webhook URL first');
     if (!conn.secrets.signingSecret) throw new ErpError('Set a signing secret first');
-    headers['X-VendorGate-Signature'] = `sha256=${sign(conn.secrets.signingSecret, ts, json)}`;
-    const r = await post(c.url, json, headers);
+    const r = await post(c.url, json, webhookHeaders({ secret: conn.secrets.signingSecret, body: json, event: body.event, delivery: ctx.syncId, product: 'VendorGate', legacy: 'VendorGate' }));
     return { ...result, httpStatus: r.status, response: r.text, erpVendorId: findVendorId(r.text) };
   }
 
@@ -168,7 +156,7 @@ export async function send(conn: Connection, v: Vendor, event: ErpEvent, ctx: { 
   throw new ErpError('No ERP connection is set up');
 }
 
-export const sign = (secret: string, ts: string, body: string) => crypto.createHmac('sha256', secret).update(`${ts}.${body}`).digest('hex');
+export { signature as sign } from '@integrata/api-kit';
 export const joinDir = (dir: string | undefined, f: string) => `${(dir || '/').replace(/\/?$/, '/')}${f}`;
 
 async function sftpClient(conn: Connection) {
@@ -195,8 +183,7 @@ export async function testConnection(conn: Connection, tenantSlug: string): Prom
   if (conn.kind === 'webhook') {
     if (!c.url || !conn.secrets.signingSecret) return { ok: false, message: 'Enter the URL and signing secret first.' };
     const json = JSON.stringify({ id: crypto.randomUUID(), event: 'ping', occurredAt: new Date().toISOString(), workspace: tenantSlug });
-    const ts = String(Math.floor(Date.now() / 1000));
-    const r = await post(c.url, json, { 'Content-Type': 'application/json', 'User-Agent': 'VendorGate-Webhook/1', 'X-VendorGate-Event': 'ping', 'X-VendorGate-Timestamp': ts, 'X-VendorGate-Signature': `sha256=${sign(conn.secrets.signingSecret, ts, json)}` });
+    const r = await post(c.url, json, webhookHeaders({ secret: conn.secrets.signingSecret, body: json, event: 'ping', delivery: crypto.randomUUID(), product: 'VendorGate', legacy: 'VendorGate' }));
     return { ok: true, message: `Webhook answered ${r.status}.` };
   }
   if (conn.kind === 'oracle') {
