@@ -16,7 +16,11 @@ const server = http.createServer((req, res) => {
   req.on('end', () => { got.push({ headers: req.headers, body }); res.writeHead(reply.status, { 'Content-Type': 'application/json' }); res.end(reply.body); });
 });
 let url = '';
-beforeAll(async () => { await new Promise<void>((r) => server.listen(0, '127.0.0.1', r)); url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/hook`; });
+beforeAll(async () => {
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r)); url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/hook`;
+  // Other files (collab, sourcing, platform) set acme's connection; start from none whatever ran before.
+  expect((await (await login('admin@acme.test')).put('/api/admin/erp', { kind: 'none', testMode: true, autoPush: true })).status).toBe(200);
+});
 afterAll(async () => {
   const admin = await login('admin@acme.test');
   await admin.put('/api/admin/erp', { kind: 'none', testMode: true, autoPush: true });
