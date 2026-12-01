@@ -50,6 +50,9 @@ afterAll(async () => {
   const { integrata: _i, ...settings } = t!.settings;
   await db.update(schema.tenants).set({ integrataOrgId: null, settings }).where(eq(schema.tenants.id, t!.id));
   await db.update(schema.users).set({ integrataSub: null }).where(eq(schema.users.tenantId, t!.id));
+  // Other files count globex's users: remove the one added here.
+  const neha = await db.query.users.findFirst({ where: eq(schema.users.email, 'neha@globex.test') });
+  if (neha) { await db.delete(schema.sessions).where(eq(schema.sessions.userId, neha.id)); await db.delete(schema.userRoles).where(eq(schema.userRoles.userId, neha.id)); await db.delete(schema.users).where(eq(schema.users.id, neha.id)).catch(async () => { await db.update(schema.users).set({ status: 'DISABLED', email: `removed-${neha.id}@globex.test` }).where(eq(schema.users.id, neha.id)); }); }
   Object.assign(env.int, { INTEGRATA_ISSUER: undefined, INTEGRATA_CLIENT_ID: undefined, INTEGRATA_CLIENT_SECRET: undefined });
   useIntegrataClient(undefined);
 });
