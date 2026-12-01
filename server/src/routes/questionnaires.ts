@@ -52,7 +52,7 @@ export function answerRoutes(router: Router, opts: {
     if (!isEditableStatus(v.status) && v.status !== 'APPROVED') throw new HttpError(409, 'Your registration has been submitted and can no longer be edited');
     return v;
   };
-  const answers = z.object({ answers: z.record(z.unknown()).default({}) });
+  const answers = z.object({ answers: z.record(z.string(), z.unknown()).default({}) });
   router.put('/questionnaires/:qid', ...g, ah(async (req, res) => {
     const v = await editable(req);
     await saveAnswers(v, req.params.qid, answers.parse(req.body).answers);

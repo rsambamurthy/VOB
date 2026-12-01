@@ -40,7 +40,8 @@ test('sealed offer: a bidder submits and gets a receipt; the buyer sees it only 
 
   await buyer.goto(`/staff/sourcing/events/${e.id}`);
   await expect(buyer.getByRole('row', { name: /Bidder 1/ }).filter({ hasText: 'Sealed' })).toBeVisible();
-  await expect(buyer.getByText('152')).toHaveCount(0);
+  // the price in any format (152000, 152,000, 1,52,000) — not any '152', which a random id can contain
+  await expect(buyer.getByText(/(^|[^\w-])1,?52,?000([^\w-]|$)/)).toHaveCount(0);
 
   await call(admin, 'PUT', '/api/admin/sourcing/approval', { levels });
   await call(admin, 'PUT', '/api/admin/sourcing', { enabled: false, formats: { rfq: true, reverse: true } });

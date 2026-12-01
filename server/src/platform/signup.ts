@@ -56,7 +56,7 @@ signupRouter.post('/', sensitiveLimiter, ah(async (req, res) => {
     email: z.string().trim().toLowerCase().email('Enter a valid email address'),
     slug: z.string().trim().toLowerCase().min(1, 'Choose a workspace ID'),
     country: z.string().length(2).toUpperCase().refine(isHomeCountry, 'Choose a country we support').default('IN'),
-    agree: z.literal(true, { errorMap: () => ({ message: 'Please accept the terms to continue' }) }),
+    agree: z.literal(true, { error: 'Please accept the terms to continue' }),
     website: z.string().optional(), // honeypot: real people never see this field
   }).parse(req.body);
   if (input.website) return res.json({ ok: true, email: input.email }); // a bot; pretend it worked

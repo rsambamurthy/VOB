@@ -86,8 +86,8 @@ export function defineModule<K extends string, O extends string, R extends strin
 
   function ruleSchema(k: R) {
     const r = spec.rules[k];
-    if (r.kind === 'choice') return z.enum(Object.keys(r.options) as [string, ...string[]], { errorMap: () => ({ message: `${r.label}: choose one of the options` }) });
-    const n = z.number({ invalid_type_error: `${r.label} must be a number` }).min(r.min, `${r.label} must be at least ${r.min}`).max(r.max, `${r.label} must be at most ${r.max}`);
+    if (r.kind === 'choice') return z.enum(Object.keys(r.options) as [string, ...string[]], { error: `${r.label}: choose one of the options` });
+    const n = z.number({ error: `${r.label} must be a number` }).min(r.min, `${r.label} must be at least ${r.min}`).max(r.max, `${r.label} must be at most ${r.max}`);
     return r.nullable ? n.nullable() : n;
   }
   const ruleValuesSchema = z.object(Object.fromEntries(RULE_KEYS.map((k) => [k, ruleSchema(k).optional()]))).strict();

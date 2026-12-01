@@ -393,7 +393,7 @@ platformRouter.get('/billing', ah(async (_req, res) => {
 platformRouter.put('/billing', ah(async (req, res) => {
   const input = z.object({
     seller: z.object({ name: z.string().trim().min(2).max(160), gstin: z.string().trim().toUpperCase().max(15).optional().or(z.literal('')), pan: z.string().trim().toUpperCase().max(10).optional().or(z.literal('')), address: z.string().trim().min(5).max(300), stateCode: z.string().regex(/^\d{2}$/, 'Choose the state'), email: z.string().trim().email().optional().or(z.literal('')), bank: z.string().trim().max(400).optional().or(z.literal('')) }),
-    prices: z.record(z.enum(['INR', 'USD']), z.record(z.enum(PAID_PLANS), priceSchema)),
+    prices: z.partialRecord(z.enum(['INR', 'USD']), z.partialRecord(z.enum(PAID_PLANS), priceSchema)),
     gstRate: z.number().min(0).max(28), sac: z.string().trim().regex(/^\d{4,8}$/, 'SAC is 4 to 8 digits'), dueDays: z.number().int().min(0).max(90),
     prefix: z.string().trim().regex(/^[A-Z0-9-]{1,10}$/, 'Use capitals, digits or dashes'), exportNote: z.string().trim().max(300).optional().or(z.literal('')),
   }).parse(req.body);

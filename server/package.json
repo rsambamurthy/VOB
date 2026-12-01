@@ -34,8 +34,8 @@
     "@aws-sdk/client-s3": "^3.1145.0",
     "@aws-sdk/s3-request-presigner": "^3.1145.0",
     "@azure/storage-blob": "^12.34.0",
-    "@integrata/api-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/bc49db0917ace0bd96a9f5b8849c4f744c6ce1f6",
-    "@integrata/server-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/54302347fcec4afc4ecf2cae6ce87e3eaf2b1f59",
+    "@integrata/api-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/5e803ee0e64ab99528583df6de5b6bbcf3fcc811",
+    "@integrata/server-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/40120e9be878ecb46639a86cf10794e0b74b21f3",
     "@node-saml/node-saml": "^5.2.0",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
@@ -64,7 +64,7 @@
     "ssh2-sftp-client": "^12.1.1",
     "unpdf": "^2.2.3",
     "uuid": "^11.1.1",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

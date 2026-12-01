@@ -45,7 +45,7 @@ export const contractInput = z.object({
   type: z.string(),
   partyId: z.string().min(1, 'Choose the other party'),
   reference: z.string().trim().max(100).nullable().optional().transform((v) => v || null),
-  value: z.number({ invalid_type_error: 'Enter the value as a number' }).min(0, 'The value can’t be negative').max(1e13).nullable().optional(),
+  value: z.number({ error: 'Enter the value as a number' }).min(0, 'The value can’t be negative').max(1e13).nullable().optional(),
   currency: z.string().trim().toUpperCase().length(3, 'Use a 3-letter currency code').optional(),
   startDate: day, endDate: day, signedDate: day,
   autoRenew: z.boolean().default(false),

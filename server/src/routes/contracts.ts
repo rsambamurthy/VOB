@@ -73,7 +73,7 @@ contractsAdminRouter.put('/approval', requireStaff('tenant.settings'), ah(async 
 /** E-signature provider: which one, sandbox or live, credentials (secrets kept when left empty; never sent back). */
 contractsAdminRouter.put('/esign', requireStaff('tenant.settings'), ah(async (req, res) => {
   const s = staffCtx(req);
-  const body = z.object({ provider: z.string().nullable(), sandbox: z.boolean().default(true), values: z.record(z.string().max(8000)).default({}) }).parse(req.body);
+  const body = z.object({ provider: z.string().nullable(), sandbox: z.boolean().default(true), values: z.record(z.string(), z.string().max(8000)).default({}) }).parse(req.body);
   const prev = esignSettings(s.tenant);
   let esign = {};
   if (body.provider) {

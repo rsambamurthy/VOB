@@ -34,7 +34,7 @@ const nextNumber = (tx: Parameters<Parameters<typeof db.transaction>[0]>[0], ten
 /* ---------------- input ---------------- */
 
 const when = z.string().datetime({ offset: true, message: 'Use a valid date and time' }).nullable().optional();
-const money = z.number({ invalid_type_error: 'Enter an amount' }).min(0).max(1e13).nullable().optional();
+const money = z.number({ error: 'Enter an amount' }).min(0).max(1e13).nullable().optional();
 export const eventInput = z.object({
   title: z.string().trim().min(3, 'Give the event a title').max(200),
   description: z.string().trim().max(10_000).nullable().optional(),
@@ -44,7 +44,7 @@ export const eventInput = z.object({
   termsAgreementId: z.string().nullable().optional(),
   termsNote: z.string().trim().max(10_000).nullable().optional(),
   bidDeadline: when, liveStartsAt: when, liveEndsAt: when,
-  ruleChoices: z.record(z.union([z.string(), z.number(), z.null()])).optional(),
+  ruleChoices: z.record(z.string(), z.union([z.string(), z.number(), z.null()])).optional(),
   scoring: z.object({
     criteria: z.array(z.object({ id: z.string().regex(/^[\w-]{1,40}$/), label: z.string().trim().min(2, 'Name each criterion').max(120), weight: z.number().positive('Weights must be more than 0').max(100) })).min(1, 'Add at least one criterion').max(20),
     passMark: z.number().min(0).max(100),
@@ -55,7 +55,7 @@ export type EventInput = z.infer<typeof eventInput>;
 const lineInput = z.object({
   itemCode: z.string().trim().max(60).nullable().optional(),
   description: z.string().trim().min(1, 'Every line needs a description').max(500),
-  quantity: z.number({ invalid_type_error: 'Quantity must be a number' }).positive('Quantity must be more than 0').max(1e12),
+  quantity: z.number({ error: 'Quantity must be a number' }).positive('Quantity must be more than 0').max(1e12),
   unit: z.string().trim().min(1, 'Every line needs a unit').max(20),
   specification: z.string().trim().max(5000).nullable().optional(),
   targetPrice: money,

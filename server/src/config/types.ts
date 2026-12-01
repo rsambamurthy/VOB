@@ -136,7 +136,7 @@ const field = z.object({
   required: z.union([z.boolean(), condition]).optional(),
   showIf: condition.optional(),
   options: z.array(z.string().min(1).max(120)).max(200).optional(),
-  validator: z.string().refine((v) => validatorNames().includes(v), (v) => ({ message: `Unknown format check “${v}”` })).optional(),
+  validator: z.string().refine((v) => validatorNames().includes(v), { error: (iss) => `Unknown format check “${String(iss.input)}”` }).optional(),
   placeholder: z.string().max(120).optional(),
   help: z.string().max(300).optional(),
   dir: z.enum(['rtl', 'ltr', 'auto']).optional(),

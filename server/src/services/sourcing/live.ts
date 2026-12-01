@@ -111,7 +111,7 @@ async function bestBids(where: { eventId?: string; lotId?: string }, q: Pick<typ
 
 export const bidSchema = z.object({
   lotId: z.string(),
-  amount: z.number({ invalid_type_error: 'Enter your bid' }).positive('Bids must be more than 0').max(1e13).optional(),
+  amount: z.number({ error: 'Enter your bid' }).positive('Bids must be more than 0').max(1e13).optional(),
   lines: z.array(z.object({ lineId: z.string(), unitPrice: z.number().positive('Prices must be more than 0').max(1e13) })).optional(),
   confirm: z.boolean().optional(),
 });

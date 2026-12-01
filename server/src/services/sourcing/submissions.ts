@@ -47,7 +47,7 @@ export function nextEnvelope(e: SourcingEvent): Envelope | null {
 
 /* ---------------- the bidder's offer ---------------- */
 
-const money = z.number({ invalid_type_error: 'Enter a number' }).positive('Prices must be more than 0').max(1e13);
+const money = z.number({ error: 'Enter a number' }).positive('Prices must be more than 0').max(1e13);
 export const offerSchema = z.object({
   lots: z.array(z.object({ lotId: z.string(), price: money.optional(), lines: z.array(z.object({ lineId: z.string(), unitPrice: money })).optional() })).default([]),
   taxPct: z.number().min(0).max(100).optional(),
@@ -271,7 +271,7 @@ export async function saveScores(t: Tenant, eventId: string, bidderId: string, r
   if (!e.opened.technical || e.technicalDoneAt) throw new HttpError(409, 'Technical scores can be entered after the technical envelopes are opened, until the evaluation is finished.');
   const criteria = e.scoring?.criteria ?? [];
   if (!criteria.length) throw new HttpError(400, 'This event has no scoring criteria.');
-  const input = z.object({ scores: z.record(z.number().min(0, 'Scores are 0–10').max(10, 'Scores are 0–10')), comment: z.string().trim().max(2000).optional() }).parse(raw);
+  const input = z.object({ scores: z.record(z.string(), z.number().min(0, 'Scores are 0–10').max(10, 'Scores are 0–10')), comment: z.string().trim().max(2000).optional() }).parse(raw);
   for (const c of criteria) if (input.scores[c.id] === undefined) throw new HttpError(400, `Score “${c.label}”.`);
   const b = await db.query.sourcingBidders.findFirst({ where: and(eq(B.eventId, e.id), eq(B.id, bidderId)) });
   if (!b) throw new HttpError(404, 'Bidder not found');

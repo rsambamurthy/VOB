@@ -252,6 +252,10 @@ documents-first because the supplier portal had its own copy of that logic).
   - server: `cd server && npx vitest run`
   - browser: `npx playwright test`
 - User-facing text is plain English. Supplier-facing text also needs Arabic (`npm run i18n:check`).
+- zod 4 (one copy, shared with the kits). Plain-English default messages come from server-kit (`plainMessage`).
+  - Records keyed by an enum need every key in zod 4; use `z.partialRecord` when keys may be missing.
+  - `z.record` takes the key schema first.
+  - Custom messages use `{ error: '…' }`.
 - Schema changes:
   1. Edit `server/src/db/schema.ts`.
   2. Run `npx drizzle-kit generate --name <what>`.
