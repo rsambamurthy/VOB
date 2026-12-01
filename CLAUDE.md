@@ -221,6 +221,17 @@ documents-first because the supplier portal had its own copy of that logic).
 - Stored files: `storeUpload(tenantId, folder, file)` and `sendStoredFile(res, doc)` in `integrations/storage`.
 - History cards: `HistoryCard` (`components/HistoryCard.tsx`).
 
+**Sign in with Integrata** (step 5 — the Integrata account service, `integrata-platform/apps/account`):
+- One account for every Integrata product. The OpenID Connect work, the routes and the matching rules are the server kit's
+  (`integrataSignIn`, `integrataRoutes`, `matchIntegrataUser`, `companyToLink`) — never re-write them here.
+- `services/integrata.ts`: `integrataOn` (env `INTEGRATA_ISSUER` / `_CLIENT_ID` / `_CLIENT_SECRET`; never on-prem),
+  `linkWorkspace` / `unlinkWorkspace` (`tenants.integrata_org_id`, settings `integrata`), `staffFor` (users by
+  `users.integrata_sub`, else once by confirmed email; nobody created; `requireMfa` workspaces need two-step at Integrata).
+- `routes/integrataAuth.ts`: the kit's routes at `/api/auth/integrata` (sessions are `sso: true`) and Administration →
+  Sign-in (`/api/admin/integrata`: link status, passwords for everyone / admins / off, unlink). Password sign-in refusals
+  go through `passwordRefusal` in staffAuth.ts (SSO and Integrata). Screens: the button in `Login.tsx` and
+  `AcceptInvite.tsx`, `IntegrataSection` in `pages/admin/SignIn.tsx`. Tests: `tests/integrata.test.ts`.
+
 **Creating suppliers**: `server/src/services/vendors.ts` (`createVendor` with `prefill` / `approved`).
 - Used for invites, Excel invites, approved imports and accepted applications.
 

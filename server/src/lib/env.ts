@@ -121,6 +121,14 @@ const schema = z.object({
   BACKUP_SCHEDULE: z.string().optional(),
   BACKUP_KEEP: z.coerce.number().int().min(1).default(14),
 
+  /**
+   * "Sign in with Integrata" (the Integrata account service, step 5). Off unless all three are set; never used on-prem
+   * (no required outbound calls). Callback: <APP_BASE_URL>/api/auth/integrata/callback.
+   */
+  INTEGRATA_ISSUER: z.string().url().optional(),
+  INTEGRATA_CLIENT_ID: z.string().optional(),
+  INTEGRATA_CLIENT_SECRET: z.string().optional(),
+
   /** Nightly purchase order pull from Oracle EBS (workspaces with the PO pull URL set and test mode off). */
   PO_SYNC_SCHEDULE: z.string().default('30 1 * * *'),
 });
@@ -174,6 +182,7 @@ need(i.STORAGE_DRIVER === 'azure' && !i.AZURE_STORAGE_CONNECTION_STRING, 'STORAG
 need(i.KYC_PROVIDER === 'surepass' && !i.SUREPASS_TOKEN, 'KYC_PROVIDER=surepass needs SUREPASS_TOKEN');
 need(i.SANCTIONS_PROVIDER === 'opensanctions' && !i.OPENSANCTIONS_API_KEY, 'SANCTIONS_PROVIDER=opensanctions needs OPENSANCTIONS_API_KEY');
 need(!!i.KYC_AGGREGATOR_URL && !/^https?:\/\//.test(i.KYC_AGGREGATOR_URL), 'KYC_AGGREGATOR_URL must start with https://');
+need(!!i.INTEGRATA_ISSUER !== !!i.INTEGRATA_CLIENT_SECRET || !!i.INTEGRATA_ISSUER !== !!i.INTEGRATA_CLIENT_ID, 'Sign in with Integrata needs INTEGRATA_ISSUER, INTEGRATA_CLIENT_ID and INTEGRATA_CLIENT_SECRET together');
 need(i.AI_PROVIDER === 'anthropic' && !i.ANTHROPIC_API_KEY, 'AI_PROVIDER=anthropic needs ANTHROPIC_API_KEY');
 
 if (env.encryptionKey.length !== 32) throw new Error('ENCRYPTION_KEY must decode to 32 bytes');

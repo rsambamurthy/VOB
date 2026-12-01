@@ -98,6 +98,44 @@ function ScimSection({ roles }: { roles: { id: string; name: string }[] }) {
   );
 }
 
+interface IntegrataView { available: boolean; linked: boolean; company: string | null; linkedAt: string | null; linkedBy: string | null; passwordLogin: PasswordLogin; linkedPeople: number; issuer: string | null }
+
+/** Sign in with Integrata: one Integrata account for every Integrata product (the workspace is linked to the company). */
+function IntegrataSection() {
+  const [params] = useSearchParams();
+  const [v, setV] = useState<IntegrataView>();
+  const [err, setErr] = useState<string | undefined>(params.get('integrataError') ?? undefined);
+  useEffect(() => { api<IntegrataView>('/admin/integrata').then(setV).catch((e) => setErr(e.message)); }, []);
+  if (!v?.available) return null;
+  const put = (passwordLogin: PasswordLogin) => api<IntegrataView>('/admin/integrata', { method: 'PUT', body: { passwordLogin } }).then((r) => { setV(r); setErr(undefined); }, (e) => setErr(e.message));
+  const unlink = () => { if (confirm(`Unlink ${v.company}? Staff sign in with their VendorGate password again.`)) api<IntegrataView>('/admin/integrata', { method: 'DELETE' }).then(setV, (e) => setErr(e.message)); };
+  return (
+    <section className="card pad" style={{ marginTop: 18 }}>
+      <h3 className="card-title">Sign in with Integrata</h3>
+      <p className="muted small">One Integrata account signs your staff in to every Integrata product your company uses (VendorGate, Quayly…), with two-step sign-in managed once. People are still added and given roles here; Integrata only confirms who they are.</p>
+      {params.get('integrata') === 'linked' && !err && <Alert kind="success">Linked. Staff in {v.company} can now use “Sign in with Integrata”.</Alert>}
+      {err && <Alert kind="error">{err}</Alert>}
+      {!v.linked ? (
+        <>
+          <p className="small">Link this workspace to your company on Integrata. You’ll sign in at Integrata as an owner or administrator of the company.</p>
+          <a className="btn btn-primary" href="/api/auth/integrata/link">Link to my Integrata company</a>
+        </>
+      ) : (
+        <>
+          <p className="small">Linked to <strong>{v.company}</strong>{v.linkedBy ? ` by ${v.linkedBy}` : ''}{v.linkedAt ? ` on ${fmtDateTime(v.linkedAt)}` : ''}. {v.linkedPeople} {v.linkedPeople === 1 ? 'person has' : 'people have'} signed in with Integrata so far.</p>
+          <div className="field" style={{ maxWidth: 420 }}><label>VendorGate passwords</label>
+            <select value={v.passwordLogin} onChange={(e) => put(e.target.value as PasswordLogin)}>
+              <option value="everyone">Everyone may still use a password</option>
+              <option value="admins">Only administrators (break-glass)</option>
+              <option value="off">Nobody — Integrata only</option>
+            </select></div>
+          <div className="btn-row" style={{ marginTop: 10 }}><button type="button" className="btn btn-danger-ghost btn-sm" onClick={unlink}>Unlink</button></div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function SignIn() {
   const { me } = useSession();
   const [params] = useSearchParams();
@@ -231,6 +269,7 @@ export function SignIn() {
 
       <div className="form-foot"><span className="grow" /><button className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></div>
 
+      <IntegrataSection />
       <ScimSection roles={v.roles} />
     </div>
   );
