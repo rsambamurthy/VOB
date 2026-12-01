@@ -59,6 +59,10 @@ describe('webhooks (Administration → Integrations)', () => {
     const own = await admin.post('/api/admin/webhooks', { name: 'Own secret', url: `${base}/own`, events: ['purchase_order.issued'], secret: 'whsec_given_by_the_receiver_123' });
     expect(own.body.secret).toBeNull();
     expect((await admin.post('/api/admin/webhooks', { name: 'Short', url: `${base}/own`, events: ['purchase_order.issued'], secret: 'short' })).status).toBe(400);
+    // a new secret: the receiver's own (not shown back) or one made here (shown once)
+    expect((await admin.post(`/api/admin/webhooks/${own.body.id}/secret`, { secret: 'whsec_receivers_second_secret_456' })).body.secret).toBeNull();
+    expect((await admin.post(`/api/admin/webhooks/${own.body.id}/secret`, {})).body.secret).toMatch(/^whsec_/);
+    expect((await admin.post(`/api/admin/webhooks/${own.body.id}/secret`, { secret: 'short' })).status).toBe(400);
     await admin.del(`/api/admin/webhooks/${own.body.id}`);
   });
 
