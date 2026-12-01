@@ -23,5 +23,11 @@ test('webhooks: an admin adds an endpoint with the receiver’s secret, sends a 
     expect(seen).toContain('webhook.tested');
     await card.locator('tbody tr', { hasText: 'Quayly — C&F agent' }).getByRole('button', { name: 'Deliveries' }).click();
     await expect(admin.locator('.modal')).toContainText('webhook.tested');
+    await admin.locator('.modal').getByRole('button', { name: /close/i }).first().click().catch(() => admin.keyboard.press('Escape'));
+    // the receiver made a new secret: paste it, then the test still goes through
+    await card.locator('tbody tr', { hasText: 'Quayly — C&F agent' }).getByRole('button', { name: 'New secret' }).click();
+    await admin.fill('#wh-new-secret', 'whsec_new_secret_from_the_receiver_02');
+    await admin.locator('.modal').getByRole('button', { name: 'Use this secret' }).click();
+    await expect(card.locator('.alert-success')).toContainText('now uses the receiver’s new secret');
   } finally { srv.close(); }
 });
