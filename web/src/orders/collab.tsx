@@ -7,6 +7,7 @@ import { Alert, Empty, Modal } from '../components/ui';
 import { Facts, money, qty } from './common';
 import { t } from '../i18n';
 import { HijriHint } from '../i18n/dates';
+import { ReadinessCard, type Readiness } from './freight';
 
 export interface ShipLine { lineId: string; lineNo: number; itemCode: string | null; description: string; uom: string | null; needByDate: string | null; ordered: number; tolerancePct: number; shipped: number; received: number; available: number }
 export interface InvLine { lineId: string; lineNo: number; lineType: string; itemCode: string | null; description: string; uom: string | null; hsn: string | null; ordered: number; tolerancePct: number; received: number; billed: number; unitPrice: number; taxRate: number | null; available: number; availableReceived: number }
@@ -303,7 +304,7 @@ export function CancelShipmentModal({ s, onClose, onConfirm }: { s: Shipment; on
 
 /* ---------- Supplier: shipments and invoices on an order ---------- */
 
-interface SupplierCollabData { shippable: ShipLine[]; invoiceable: InvLine[]; shipments: Shipment[]; invoices: InvoiceRow[]; asnRequired: boolean; priceTolerancePct: number; einvoice: boolean }
+interface SupplierCollabData { shippable: ShipLine[]; invoiceable: InvLine[]; shipments: Shipment[]; invoices: InvoiceRow[]; asnRequired: boolean; priceTolerancePct: number; einvoice: boolean; readiness: Readiness[] }
 
 export function SupplierCollab({ poId, currency, open, onFlash }: { poId: string; currency: string; open: boolean; onFlash: (m: string) => void }) {
   const [c, setC] = useState<SupplierCollabData>();
@@ -319,6 +320,7 @@ export function SupplierCollab({ poId, currency, open, onFlash }: { poId: string
   return (
     <>
       {err && <Alert kind="error">{err}</Alert>}
+      <ReadinessCard poId={poId} open={open} lines={c.shippable} notices={c.readiness ?? []} onChanged={(m) => { onFlash(m); load(); }} />
       {c.asnRequired && canShip && <Alert kind="info">{t('ship.asnRequired')}</Alert>}
       <ShipmentsCard shipments={c.shipments} onCancel={setCancel} action={canShip ? <button className="btn btn-secondary btn-sm" onClick={() => setModal('ship')}>{t('ship.create')}</button> : undefined} />
       {(canInvoice || c.invoices.length > 0) && (

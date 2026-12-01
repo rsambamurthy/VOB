@@ -12,7 +12,8 @@ import multer from 'multer';
 import { env } from './lib/env.js';
 import { logger } from './lib/logger.js';
 import { HttpError } from './lib/http.js';
-import { apiLimiter } from './lib/rateLimits.js';
+import { apiLimiter, inboundLimiter } from './lib/rateLimits.js';
+import { freightInbound, freightRouter, forwardersAdminRouter } from './routes/freight.js';
 import { csrfGuard, licenceGuard, loadSessions, supportReadOnly } from './auth/session.js';
 import { licenceRouter } from './routes/licence.js';
 import { loadPlatformSession } from './platform/session.js';
@@ -86,6 +87,9 @@ export function createApp() {
     try { res.json({ ok: true, result: await handleRazorpayEvent(JSON.parse(body)) }); }
     catch (e) { logger.warn({ err: String(e) }, 'razorpay webhook failed'); res.status(400).json({ error: 'Could not process event' }); }
   });
+  // Signed events from a forwarder's Quayly (quotations, BL / AWB, freight invoices with their PDFs): raw body for the
+  // signature, up to 8 MB; checked by the API kit's inboundEvents (routes/freight.ts).
+  app.post('/api/v1/inbound/quayly/:token', inboundLimiter, express.raw({ type: '*/*', limit: '8mb' }), freightInbound);
   // NUL characters can't be stored in Postgres text; drop them from JSON bodies and query strings instead of failing with a 500.
   const noNul = (v: unknown): unknown => (typeof v === 'string' ? v.replace(/\u0000/g, '') : Array.isArray(v) ? v.map(noNul) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, noNul(x)])) : v);
   app.use(express.json({ limit: '1mb', reviver: (_k, v) => (typeof v === 'string' ? v.replace(/\u0000/g, '') : v) }));
@@ -131,6 +135,8 @@ export function createApp() {
   app.use('/api/admin/invoices', invoicesAdminRouter);
   app.use('/api/admin/algorithms', algorithmsRouter);
   app.use('/api/admin/webhooks', webhooksRouter);
+  app.use('/api/admin/forwarders', forwardersAdminRouter);
+  app.use('/api/freight', freightRouter);
   // API keys for the ERP: Purchasing setup has them too; here for workspaces whose ERP talks to VendorGate for invoices.
   app.use('/api/admin/api-keys', (req, _res, next) => { const t = req.staff?.tenant; if (t && !hasFeature(t, 'collab') && !invoicesOn(t)) return next(new HttpError(404, 'Not found')); next(); }, apiKeysRouter);
   app.use('/api/admin', adminRouter);

@@ -13,7 +13,7 @@ export type InvKind = 'INVOICE' | 'CREDIT' | 'DEBIT';
 export type Basis = 'po' | 'contract' | 'nonPo';
 export const KIND_LABEL: Record<InvKind, string> = { INVOICE: 'Invoice', CREDIT: 'Credit note', DEBIT: 'Debit note' };
 export const BASIS_LABEL: Record<Basis, string> = { po: 'Purchase order', contract: 'Contract', nonPo: 'Without a PO or contract' };
-export const SOURCE_LABEL: Record<string, string> = { PORTAL: 'Supplier portal', AP: 'Entered by AP', BULK: 'Bulk upload', EXCEL: 'Excel import', EMAIL: 'Email inbox' };
+export const SOURCE_LABEL: Record<string, string> = { PORTAL: 'Supplier portal', AP: 'Entered by AP', BULK: 'Bulk upload', EXCEL: 'Excel import', EMAIL: 'Email inbox', FORWARDER: 'Freight forwarder (Quayly)' };
 
 export interface ApRow {
   id: string; kind: InvKind; invoiceNumber: string; invoiceDate: string; currency: string; total: number; paidAmount: number; status: string; statusLabel: string;

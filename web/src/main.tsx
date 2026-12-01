@@ -45,6 +45,7 @@ import { Signup, SignupVerify } from './pages/signup/Signup';
 import { HelpProvider } from './help/HelpPanel';
 import { OrderList } from './pages/orders/OrderList';
 import { OrderDetail } from './pages/orders/OrderDetail';
+import { FreightDetail, FreightList, FreightNew } from './pages/orders/Freight';
 import { PurchasingSetup } from './pages/orders/PurchasingSetup';
 import { SupplierLogin } from './pages/orders/SupplierLogin';
 import { SupplierOrderDetail, SupplierOrderList } from './pages/orders/SupplierOrders';
@@ -162,6 +163,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Route path="mailbox" element={<Mailbox />} />
               <Route path="orders" element={<OrderList />} />
               <Route path="orders/:id" element={<OrderDetail />} />
+              <Route path="freight" element={<FreightList />} />
+              <Route path="freight/new" element={<FreightNew />} />
+              <Route path="freight/:id" element={<FreightDetail />} />
               <Route path="invoices" element={<StaffInvoices />} />
               <Route path="invoices/:id" element={<StaffInvoiceDetail />} />
               <Route path="payments" element={<StaffPayments />} />

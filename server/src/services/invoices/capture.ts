@@ -64,13 +64,15 @@ export async function sameFile(t: Tenant, sha256: string) {
  * was read from the PDF); the checks run straight away so possible duplicates show before anyone opens it.
  */
 export async function draftFromFile(t: Tenant, stored: Awaited<ReturnType<typeof storeUpload>>, o: {
-  source: 'BULK' | 'EMAIL'; by: By; po?: FoundPo | null; partyId?: string | null; guess?: string; facts?: InvoiceFacts | null; mailId?: string | null;
+  source: 'BULK' | 'EMAIL' | 'FORWARDER'; by: By; po?: FoundPo | null; partyId?: string | null; guess?: string; facts?: InvoiceFacts | null; mailId?: string | null;
+  /** Known from the sender (a forwarder's freight invoice): the invoice currency and a description for AP. */
+  currency?: string; description?: string | null; dueDate?: string | null;
 }) {
   const party = o.partyId ? { id: o.partyId } : o.po?.vendorId ? await partyOfVendor(t, o.po.vendorId, o.by) : null;
   const vendorId = o.po?.vendorId ?? (o.partyId ? (await db.query.parties.findFirst({ where: eq(parties.id, o.partyId), columns: { vendorId: true } }))?.vendorId ?? null : null);
   const f = o.facts ?? {};
   const [row] = await db.insert(supplierInvoices).values({
-    tenantId: t.id, kind: 'INVOICE', status: 'DRAFT', source: o.source, invoiceNumber: f.invoiceNumber ?? (o.guess ?? 'NEW').slice(0, 60), invoiceDate: f.invoiceDate ?? today(), currency: o.po?.currency ?? workspaceCurrency(t),
+    tenantId: t.id, kind: 'INVOICE', status: 'DRAFT', source: o.source, invoiceNumber: f.invoiceNumber ?? (o.guess ?? 'NEW').slice(0, 60), invoiceDate: f.invoiceDate ?? today(), currency: o.currency ?? o.po?.currency ?? workspaceCurrency(t), description: o.description ?? null, dueDate: o.dueDate ?? null,
     subtotal: '0', taxAmount: '0', total: String(f.total ?? 0), poId: o.po?.id ?? null, vendorId, partyId: party?.id ?? null, mailId: o.mailId ?? null,
     einvoice: f.irn ? { irn: f.irn } : null,
     file: { fileName: stored.fileName, mimeType: stored.mimeType, size: stored.size, storagePath: stored.storagePath, storageDriver: stored.storageDriver, sha256: stored.sha256 },
