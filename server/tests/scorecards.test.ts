@@ -1,7 +1,7 @@
 /** Supplier performance scorecards: each measure, weights, the overall score, ratings and the supplier's view. */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import { client, login } from './helpers.js';
+import { client, globexAdmin, login } from './helpers.js';
 import { db, schema } from '../src/lib/db.js';
 
 const day = (offset: number) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
@@ -42,7 +42,7 @@ beforeAll(async () => {
 
 describe('supplier performance scorecards', () => {
   test('each measure and the weighted score', async () => {
-    const admin = await login('admin@globex.test', 'globex');
+    const admin = await globexAdmin();
     // A buyer rates: quality 5, delivery 3 (service and communication left out) → (1.0 + 0.6) / 2 = 80 %.
     expect((await admin.post(`/api/scorecards/${vendorId}/ratings`, {})).status).toBe(400);
     expect((await admin.post(`/api/scorecards/${vendorId}/ratings`, { quality: 5, delivery: 3, comment: 'Good steel, slow trucks' })).status).toBe(201);
@@ -69,7 +69,7 @@ describe('supplier performance scorecards', () => {
   });
 
   test('weights and grace days change the score; a measure at weight 0 is left out', async () => {
-    const admin = await login('admin@globex.test', 'globex');
+    const admin = await globexAdmin();
     expect((await admin.put('/api/scorecards/settings', { weights: { onTime: 0, fillRate: 0, acknowledgement: 0, invoiceAccuracy: 0, asn: 0, rating: 0 }, graceDays: 0, showToSuppliers: false })).status).toBe(400);
     // Only on-time counts, with 5 grace days: the 5-day-late delivery is now on time → 100.
     await admin.put('/api/scorecards/settings', { weights: { onTime: 100, fillRate: 0, acknowledgement: 0, invoiceAccuracy: 0, asn: 0, rating: 0 }, graceDays: 5, showToSuppliers: false });
@@ -80,7 +80,7 @@ describe('supplier performance scorecards', () => {
   });
 
   test('suppliers see their own scorecard only when the buyer shares it, without buyer names or comments', async () => {
-    const admin = await login('admin@globex.test', 'globex');
+    const admin = await globexAdmin();
     // Give the supplier a portal sign-in.
     const v = (await db.query.vendors.findFirst({ where: and(eq(schema.vendors.id, vendorId), eq(schema.vendors.tenantId, tenantId)) }))!;
     const s = client();

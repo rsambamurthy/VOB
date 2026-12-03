@@ -35,6 +35,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: LibreOffice (contract and invoice PDFs, as in the production image)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-writer-nogui libreoffice-calc-nogui
       - name: Type check
         run: npm run typecheck
       - name: Unit and API tests
@@ -45,8 +47,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Browser tests
         run: npx playwright test
-      - name: Security audit (production dependencies)
-        run: npm audit --omit=dev --audit-level=high
+      - name: Security audit (production dependencies; exceptions with reasons in audit-allow.json)
+        run: npx integrata-audit
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
