@@ -252,5 +252,10 @@
   "Something went wrong. Please try again.": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
   "The file is too large.": "الملف كبير جدًا.",
   "The upload could not be read.": "تعذّرت قراءة الملف المرفوع.",
-  "This isn’t an Excel (.xlsx) file that can be read.": "هذا ليس ملف Excel ‏(.xlsx) يمكن قراءته."
+  "This isn’t an Excel (.xlsx) file that can be read.": "هذا ليس ملف Excel ‏(.xlsx) يمكن قراءته.",
+  "Where should the goods be collected?": "من أين يجب استلام البضائع؟",
+  "Who should the forwarder contact?": "بمن يجب أن يتصل وكيل الشحن؟",
+  "Use a date like 2027-01-05": "استخدموا تاريخًا بالصيغة 2027-01-05",
+  "A line is not on this order": "أحد البنود غير موجود في أمر الشراء هذا",
+  "No open readiness notice with that id": "لا يوجد إشعار جاهزية مفتوح بهذا المعرّف"
 }

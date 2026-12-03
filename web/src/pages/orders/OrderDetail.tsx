@@ -9,6 +9,7 @@ import { useHelpContext } from '../../help/HelpPanel';
 import { AcceptanceBadge, DueText, Facts, LinesTable, money, qty, type OrderDetailData } from '../../orders/common';
 import { CancelShipmentModal, InvoicesTable, MESSAGE_KIND, ShipmentsCard, type InvoiceRow, type Shipment } from '../../orders/collab';
 import { MessageStatus } from '../../components/ErpMessage';
+import { FreightCard, type OrderFreight } from '../../orders/freight';
 
 interface Message { id: string; kind: string; connector: string; status: string; attempts: number; target: string | null; error: string | null; httpStatus: number | null; requestedBy: string | null; sentAt: string | null; createdAt: string; request: any }
 const SOURCE: Record<string, string> = { oracle: 'Oracle EBS', api: 'API', csv: 'CSV import', demo: 'Sample (test mode)' };
@@ -22,8 +23,9 @@ export function OrderDetail() {
   const [error, setError] = useState<string>();
   const [accepting, setAccepting] = useState(false);
   const [payload, setPayload] = useState<Message>();
+  const [freight, setFreight] = useState<OrderFreight>();
   const load = useCallback(() => api(`/orders/${id}`).then(setD).catch((e) => setError(e.message)), [id]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); api<OrderFreight>(`/freight/orders/${id}`).then(setFreight).catch(() => {}); }, [load, id]);
   if (error && !d) return <div className="page"><Alert kind="error">{error}</Alert></div>;
   if (!d) return <div className="page"><div className="spinner" /></div>;
   const { po } = d;
@@ -46,6 +48,7 @@ export function OrderDetail() {
       </section>
       <PriceCheckCard check={d.priceCheck} currency={po.currency} lines={d.lines.map((l) => ({ key: l.id, label: `${l.lineNo}. ${l.itemCode ?? ''} ${l.description}`.trim(), unitPrice: Number(l.unitPrice) }))} />
       {d.asnRequired && po.status === 'OPEN' && !d.shipments.length && d.lines.some((l) => l.lineType === 'GOODS') && <Alert kind="info">This buying group needs a shipment notice from the supplier for every delivery — none has been sent yet.</Alert>}
+      {freight && <FreightCard poId={po.id} data={freight} canManage={can('orders.manage')} />}
       <ShipmentsCard shipments={d.shipments} onCancel={can('orders.manage') ? setCancel : undefined} />
       {d.invoices.length > 0 && <section className="card section-card"><div className="toolbar"><h3>Supplier invoices</h3></div><InvoicesTable rows={d.invoices} base="/staff/invoices" showPo={false} /></section>}
       <div className="detail-grid">

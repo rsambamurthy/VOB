@@ -27,17 +27,21 @@ export const WEBHOOK_EVENTS = [
   { event: 'shipment.created', label: 'Shipment notice (ASN) sent by the supplier', feature: 'collab' },
   { event: 'shipment.cancelled', label: 'Shipment notice cancelled', feature: 'collab' },
   { event: 'invoice.approved', label: 'Supplier invoice approved', feature: 'collab' },
+  { event: 'readiness_notice.submitted', label: 'Supplier says the goods are ready (readiness notice)', feature: 'collab' },
+  { event: 'readiness_notice.cancelled', label: 'Readiness notice withdrawn', feature: 'collab' },
 ] as const;
-export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number]['event'] | 'webhook.tested';
+/** Sent only to the forwarder they are for (services/freight), never by subscription. */
+export type DirectedEvent = 'freight_enquiry.requested' | 'freight_enquiry.cancelled' | 'freight_quotation.accepted';
+export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number]['event'] | 'webhook.tested' | DirectedEvent;
 
 const rules = () => ({ requireHttps: env.isProd, allowPrivate: !env.isProd || env.int.ERP_ALLOW_PRIVATE_HOSTS === 'true' });
 export const eventsFor = (t: Tenant) => WEBHOOK_EVENTS.filter((e) => hasFeature(t, e.feature as never));
 
 /** Send `event` to every active endpoint of the workspace that subscribed to it. Never throws (logged). */
-export async function publishEvent(tenantId: string, event: WebhookEvent, data: unknown) {
+export async function publishEvent(tenantId: string, event: WebhookEvent, data: unknown, o: { endpointId?: string } = {}) {
   try {
     const endpoints = (await db.select().from(webhookEndpoints).where(and(eq(webhookEndpoints.tenantId, tenantId), eq(webhookEndpoints.active, true))))
-      .filter((e) => event === 'webhook.tested' || e.events.includes(event));
+      .filter((e) => (o.endpointId ? e.id === o.endpointId : event === 'webhook.tested' || e.events.includes(event)));
     if (!endpoints.length) return [];
     const t = await db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) });
     const env_ = envelope({ event, product: 'vendorgate', tenant: t?.slug ?? tenantId, data });

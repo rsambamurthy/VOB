@@ -50,6 +50,7 @@ export function StaffShell() {
     ]),
     group('purchasing', 'Purchasing', 'orders', [
       { to: '/staff/orders', label: 'Purchase orders', icon: 'orders', show: collab && can('orders.view') },
+      { to: '/staff/freight', label: 'Freight', icon: 'jobs', show: collab && can('orders.view') },
       { to: '/staff/invoices', label: 'Supplier invoices', icon: 'invoices', show: collab && !ap && can('orders.view') },
       { to: '/staff/payments', label: 'Payments', icon: 'payments', show: collab && !ap && can('invoices.manage') },
       { to: '/staff/admin/purchasing', label: 'Purchasing setup', icon: 'setup', show: collab && (can('orders.manage') || can('tenant.settings')) },

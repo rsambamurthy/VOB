@@ -14,6 +14,7 @@ import { asnRequiredFor, cancelShipment, createShipment, shippableLines, shipmen
 import { upload } from '../lib/upload.js';
 import { storeUpload } from '../integrations/storage/index.js';
 import { cancelInvoice, decideInvoice, invoiceCounts, invoiceDetail, invoiceableLines, listInvoices, listPayments, matchInvoice, submitInvoice } from '../services/collab/invoices.js';
+import { cancelReadiness, readinessFor, submitReadiness } from '../services/freight/readiness.js';
 import { translateMessage } from '../i18n/index.js';
 
 const { purchaseOrders, vendors, shipments, supplierInvoices } = schema;
@@ -66,7 +67,20 @@ supplierCollabRouter.get('/orders/:id', ah(async (req, res) => {
   const po = await supplierPo(req, req.params.id);
   const [ship, inv, list, asn] = await Promise.all([shippableLines(po.id), invoiceableLines(po.id), shipmentsFor(po.id), asnRequiredFor(po)]);
   res.json({ shippable: ship, invoiceable: inv, shipments: list.map(({ createdBy: _b, ...s }) => s), invoices: (await listInvoices({ tenantId: c.tenant.id, vendorId: c.vendorId, poId: po.id, portal: true })).rows, asnRequired: asn,
-    priceTolerancePct: c.tenant.settings.priceTolerancePct ?? 2, einvoice: c.tenant.country === 'IN' });
+    priceTolerancePct: c.tenant.settings.priceTolerancePct ?? 2, einvoice: c.tenant.country === 'IN', readiness: await readinessFor(po.id) });
+}));
+
+/** Goods ready to collect (readiness notice); a new one replaces the open one. */
+supplierCollabRouter.post('/orders/:id/readiness', ah(async (req, res) => {
+  const { c, v, by } = await supplierActor(req);
+  if (v.blockedAt) throw new HttpError(409, 'Your vendor account is on hold. Contact the buyer.');
+  const po = await supplierPo(req, req.params.id);
+  res.status(201).json(await submitReadiness(c.tenant, po, req.body, by, req.ip));
+}));
+supplierCollabRouter.post('/orders/:id/readiness/:rid/cancel', ah(async (req, res) => {
+  const { c, by } = await supplierActor(req);
+  const po = await supplierPo(req, req.params.id);
+  res.json(await cancelReadiness(c.tenant, po, req.params.rid, by, req.ip));
 }));
 
 supplierCollabRouter.post('/orders/:id/shipments', ah(async (req, res) => {

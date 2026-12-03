@@ -56,7 +56,7 @@ export function WebhooksCard() {
   return (
     <section className="card section-card" id="webhooks">
       <div className="toolbar"><div><h3>Webhooks</h3>
-        <p className="muted small">Send events to other systems as they happen — for example your C&amp;F agent’s Quayly, so they see a shipment coming as soon as a purchase order is issued. Each event is signed (<span className="icode">X-Integrata-Signature</span>) with the endpoint’s secret and retried five times over about 9 hours (after 1 min, 5 min, 30 min, 2 h and 6 h) if the receiver is down.</p></div>
+        <p className="muted small">Send events to other systems as they happen — for example your own middleware. A C&amp;F agent on Quayly is best connected under Freight forwarders above, which also brings their replies back. Each event is signed (<span className="icode">X-Integrata-Signature</span>) with the endpoint’s secret and retried five times over about 9 hours (after 1 min, 5 min, 30 min, 2 h and 6 h) if the receiver is down.</p></div>
         <button className="btn btn-primary btn-sm" onClick={() => setEdit({ name: '', url: '', events: ['purchase_order.issued'] })}>Add endpoint</button></div>
       {msg && <div className="pad"><Alert kind={msg.kind}>{msg.text}</Alert></div>}
       {secret && <div className="pad"><Alert kind="success"><strong>Signing secret for “{secret.name}” — copy it now, it won’t be shown again.</strong> Paste it into the receiving system.

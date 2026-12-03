@@ -189,6 +189,27 @@ documents-first because the supplier portal had its own copy of that logic).
   here, add optional fields in the kit.
 - Outbound addresses (ERP connector and webhooks) go through the kit's `checkTarget` (`assertSafeTarget` in drivers.ts).
 
+**Freight with forwarders on Quayly** (collab; the C&F agent's Quayly):
+- Forwarder link, both directions (`services/freight/forwarders.ts`, Administration → Integrations → Freight forwarders, `components/Forwarders.tsx`):
+  - out: a webhook endpoint subscribed to `FORWARDER_EVENTS`;
+  - in: `/api/v1/inbound/quayly/<token>` with its own sealed secret. It is mounted in app.ts before the JSON parser (raw, 8 MB) and handled by the API kit's `inboundEvents`;
+  - the party: the forwarder as a supplier, for its freight invoices.
+- Readiness notices (`services/freight/readiness.ts`, RN-YYYY-0001):
+  - the supplier sends one from the portal (`ReadinessCard` in `orders/freight.tsx`, English and Arabic `ready.*`);
+  - the event `readiness_notice.submitted` / `.cancelled` goes by subscription.
+- Freight enquiries (`services/freight/enquiries.ts`, FE-YYYY-0001): `enquiryDraft` starts from the orders and the readiness notice.
+  - Directed events go only to the chosen forwarder: `publishEvent(..., { endpointId })` with `freight_enquiry.requested` / `.cancelled` and `freight_quotation.accepted`.
+  - Statuses: REQUESTED → QUOTED → ACCEPTED, or CANCELLED.
+- Inbound (`services/freight/inbound.ts`; each delivery once, `forwarder_deliveries`):
+  - `freight_quotation.sent` → `freight_quotations` (a revision supersedes the earlier open one);
+  - `transport_document.issued` → `transport_documents` on the orders and their shipment notices;
+  - `freight_invoice.issued` → `freight_invoices`, filed as an AP draft through `draftFromFile` (source FORWARDER) when Invoices is on and the forwarder has a party.
+- Data shapes are the API kit's shared contracts — never re-type them here.
+- Screens:
+  - Purchasing → Freight (`pages/orders/Freight.tsx`: list, new enquiry, detail with quotation options and accept)
+  - `FreightCard` on the order page
+- Tests: `tests/freight.test.ts` (stand-in Quayly), `e2e/freight.spec.ts`.
+
 **Configurable algorithms** (any rule set VendorGate runs on its own — standing rule from the product owner: such algorithms must be configurable and documented):
 - `server/src/lib/algorithms.ts`: `defineAlgorithm({ key, name, module, summary, runs, steps, params, rules, examples, notes, enabled })` → `resolve(t)` (the checks read parameters and each rule's action from here — never hard-code a threshold), `save` (zod; locked rules refused; changes listed for the audit), `view`, `markdown`. Stored in `settings.algorithms[key]`.
 - Administration: `routes/algorithms.ts` (`/api/admin/algorithms`, `/:key`, `/:key/document.md`; audit `ALGORITHM_CHANGED`); one `AlgorithmCard` (`web/src/components/AlgorithmCard.tsx`) shows how it works, settings, rules and “Download as a document”.

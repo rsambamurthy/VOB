@@ -2065,3 +2065,140 @@ export const invoiceMails = pgTable('invoice_mails', {
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('invoice_mails_uq').on(t.tenantId, t.messageId), index('invoice_mails_tenant_idx').on(t.tenantId, t.receivedAt)]);
 export type InvoiceMail = typeof invoiceMails.$inferSelect;
+
+/* ---------------- Freight forwarders (a C&F agent on Quayly) ---------------- */
+
+type StoredFile = { fileName: string; mimeType: string; size: number; storagePath: string; storageDriver: string; sha256?: string };
+type FreightPlace = { name: string | null; port?: string | null; city?: string | null; country?: string | null };
+
+/**
+ * A forwarder link: events to the forwarder go to its webhook endpoint (the Quayly address); its replies (quotations,
+ * BL / AWB, freight invoices) arrive at /api/v1/inbound/quayly/<token>, signed with `inboundSecretEnc`. The party is the
+ * forwarder as a supplier (freight invoices are filed against it).
+ */
+export const forwarderLinks = pgTable('forwarder_links', {
+  id: id(), tenantId: tenantId(),
+  name: text('name').notNull(),
+  partyId: text('party_id').references(() => parties.id, { onDelete: 'set null' }),
+  endpointId: text('endpoint_id').notNull().references(() => webhookEndpoints.id, { onDelete: 'cascade' }),
+  inboundToken: text('inbound_token').notNull(),
+  inboundSecretEnc: text('inbound_secret_enc').notNull(),
+  active: boolean('active').notNull().default(true),
+  lastEventAt: timestamp('last_event_at', { withTimezone: true }),
+  createdById: text('created_by_id'),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('forwarder_links_token_uq').on(t.inboundToken), index('forwarder_links_tenant_idx').on(t.tenantId)]);
+export type ForwarderLink = typeof forwarderLinks.$inferSelect;
+
+/** Each delivery from a forwarder applied once (X-Integrata-Delivery). */
+export const forwarderDeliveries = pgTable('forwarder_deliveries', {
+  forwarderId: text('forwarder_id').notNull().references(() => forwarderLinks.id, { onDelete: 'cascade' }),
+  deliveryId: text('delivery_id').notNull(),
+  event: text('event').notNull(),
+  result: text('result'),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.forwarderId, t.deliveryId] })]);
+
+/** The supplier's readiness notice: goods ready to collect (number RN-YYYY-0001). */
+export const readinessNotices = pgTable('readiness_notices', {
+  id: id(), tenantId: tenantId(),
+  number: text('number').notNull(),
+  poId: text('po_id').notNull().references(() => purchaseOrders.id, { onDelete: 'cascade' }),
+  vendorId: text('vendor_id').notNull().references(() => vendors.id, { onDelete: 'cascade' }),
+  /** SUBMITTED · CANCELLED */
+  status: text('status').notNull().default('SUBMITTED'),
+  readyDate: date('ready_date').notNull(),
+  pickup: jsonb('pickup').$type<FreightPlace>(),
+  contact: jsonb('contact').$type<{ name: string | null; email?: string | null; phone?: string | null }>(),
+  packages: integer('packages'), packageType: text('package_type'),
+  grossWeightKg: qty('gross_weight_kg'), volumeCbm: qty('volume_cbm'),
+  dangerousGoods: boolean('dangerous_goods').notNull().default(false),
+  notes: text('notes'),
+  lines: jsonb('lines').$type<{ lineId: string; lineNo: number; quantity: number; uom: string | null }[]>().notNull().default([]),
+  createdByName: text('created_by_name').notNull(),
+  createdAt: createdAt(),
+  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+}, (t) => [uniqueIndex('readiness_number_uq').on(t.tenantId, t.number), index('readiness_po_idx').on(t.poId)]);
+export type ReadinessNotice = typeof readinessNotices.$inferSelect;
+
+/** A buyer's freight enquiry to one forwarder (FE-YYYY-0001): REQUESTED → QUOTED → ACCEPTED, or CANCELLED. */
+export const freightEnquiries = pgTable('freight_enquiries', {
+  id: id(), tenantId: tenantId(),
+  number: text('number').notNull(),
+  forwarderId: text('forwarder_id').notNull().references(() => forwarderLinks.id, { onDelete: 'restrict' }),
+  poIds: jsonb('po_ids').$type<string[]>().notNull().default([]),
+  status: text('status').notNull().default('REQUESTED'),
+  mode: text('mode'),
+  incoterms: text('incoterms'),
+  origin: jsonb('origin').$type<FreightPlace>().notNull(),
+  destination: jsonb('destination').$type<FreightPlace>().notNull(),
+  readyDate: date('ready_date'), deliverBy: date('deliver_by'),
+  quoteBy: timestamp('quote_by', { withTimezone: true }),
+  cargo: jsonb('cargo').$type<{ commodity: string | null; hsCode?: string | null; packages: number | null; packageType?: string | null; grossWeightKg: number | null; volumeCbm: number | null; containers: { type: string; count: number }[]; dangerousGoods: boolean }>().notNull(),
+  notes: text('notes'),
+  requestedById: text('requested_by_id'),
+  requestedByName: text('requested_by_name').notNull(),
+  requestedByEmail: text('requested_by_email'),
+  cancelReason: text('cancel_reason'),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('freight_enquiry_number_uq').on(t.tenantId, t.number), index('freight_enquiry_tenant_idx').on(t.tenantId, t.createdAt)]);
+export type FreightEnquiry = typeof freightEnquiries.$inferSelect;
+
+/** A forwarder's quotation for an enquiry (sell prices only). RECEIVED · ACCEPTED · SUPERSEDED · NOT_CHOSEN */
+export const freightQuotations = pgTable('freight_quotations', {
+  id: id(), tenantId: tenantId(),
+  enquiryId: text('enquiry_id').notNull().references(() => freightEnquiries.id, { onDelete: 'cascade' }),
+  number: text('number').notNull(),
+  currency: text('currency').notNull(),
+  validUntil: date('valid_until'),
+  terms: text('terms'),
+  options: jsonb('options').$type<{ index: number; label: string; mode: string | null; transitDays: number | null; sections: { name: string; charges: { description: string; basis: string | null; quantity: number | null; rate: { amount: string; currency: string } | null; amount: { amount: string; currency: string } }[]; subtotal: { amount: string; currency: string } }[]; tax: { amount: string; currency: string } | null; total: { amount: string; currency: string } }[]>().notNull(),
+  file: jsonb('file').$type<StoredFile>(),
+  status: text('status').notNull().default('RECEIVED'),
+  acceptedOption: integer('accepted_option'),
+  acceptedByName: text('accepted_by_name'),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  receivedAt: createdAt(),
+}, (t) => [uniqueIndex('freight_quotation_uq').on(t.enquiryId, t.number)]);
+export type FreightQuotation = typeof freightQuotations.$inferSelect;
+
+/** BL / AWB from a forwarder, matched to the purchase orders and their shipment notices. */
+export const transportDocuments = pgTable('transport_documents', {
+  id: id(), tenantId: tenantId(),
+  forwarderId: text('forwarder_id').notNull().references(() => forwarderLinks.id, { onDelete: 'cascade' }),
+  /** BL · AWB */
+  kind: text('kind').notNull(),
+  number: text('number').notNull(),
+  final: boolean('final').notNull().default(false),
+  carrier: text('carrier'), vessel: text('vessel'), voyage: text('voyage'), flightNo: text('flight_no'),
+  portOfLoading: text('port_of_loading'), portOfDischarge: text('port_of_discharge'), etd: date('etd'), eta: date('eta'),
+  containerNos: jsonb('container_nos').$type<string[]>().notNull().default([]),
+  jobRef: text('job_ref'),
+  enquiryId: text('enquiry_id').references(() => freightEnquiries.id, { onDelete: 'set null' }),
+  poIds: jsonb('po_ids').$type<string[]>().notNull().default([]),
+  shipmentIds: jsonb('shipment_ids').$type<string[]>().notNull().default([]),
+  file: jsonb('file').$type<StoredFile>(),
+  receivedAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('transport_document_uq').on(t.tenantId, t.forwarderId, t.number), index('transport_document_tenant_idx').on(t.tenantId)]);
+export type TransportDocument = typeof transportDocuments.$inferSelect;
+
+/** A forwarder's freight invoice as received; filed into Invoices (a draft for AP) when the add-on is on. */
+export const freightInvoices = pgTable('freight_invoices', {
+  id: id(), tenantId: tenantId(),
+  forwarderId: text('forwarder_id').notNull().references(() => forwarderLinks.id, { onDelete: 'cascade' }),
+  number: text('number').notNull(),
+  invoiceDate: date('invoice_date').notNull(), dueDate: date('due_date'),
+  currency: text('currency').notNull(), total: qty('total').notNull(),
+  jobRef: text('job_ref'),
+  enquiryId: text('enquiry_id').references(() => freightEnquiries.id, { onDelete: 'set null' }),
+  transportDocumentNumber: text('transport_document_number'),
+  poIds: jsonb('po_ids').$type<string[]>().notNull().default([]),
+  file: jsonb('file').$type<StoredFile>().notNull(),
+  supplierInvoiceId: text('supplier_invoice_id').references(() => supplierInvoices.id, { onDelete: 'set null' }),
+  /** Why it was not filed into Invoices (add-on off, no supplier party). */
+  notFiled: text('not_filed'),
+  receivedAt: createdAt(),
+}, (t) => [uniqueIndex('freight_invoice_uq').on(t.tenantId, t.forwarderId, t.number)]);
+export type FreightInvoice = typeof freightInvoices.$inferSelect;

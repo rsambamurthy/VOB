@@ -13,3 +13,5 @@ export const sensitiveLimiter = rateLimit({ ...common, ...off, windowMs: 15 * 60
 export const apiLimiter = rateLimit({ ...common, ...off, windowMs: 60_000, limit: 300 });
 /** As-you-type availability checks (workspace ID on the sign-up page): 60 / min per IP. */
 export const lookupLimiter = rateLimit({ ...common, ...off, windowMs: 60_000, limit: 60 });
+/** Signed events from a forwarder's Quayly: 600 / min per address token. */
+export const inboundLimiter = rateLimit({ ...common, ...off, windowMs: 60_000, limit: 600, keyGenerator: (req) => `inbound|${req.params.token ?? ''}` });
