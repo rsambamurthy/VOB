@@ -146,7 +146,7 @@ vendorRouter.put('/profile/:section', ah(async (req, res) => {
   const v = await loadMine(req);
   assertEditable(v.status);
   const { config } = await getPublished(v.tenantId);
-  const profile = await saveSection(config, v, req.params.section, z.record(z.unknown()).parse(req.body), supplier(req, v));
+  const profile = await saveSection(config, v, req.params.section, z.record(z.string(), z.unknown()).parse(req.body), supplier(req, v));
   res.json(await formState(vendorCtx(req).tenant, config, v, { profile, lang: vendorLanguage(vendorCtx(req).tenant, v) }));
 }));
 
@@ -181,7 +181,7 @@ vendorRouter.post('/verify/:kind', ah(async (req, res) => {
   const kind = z.string().max(40).parse(req.params.kind);
   const found = checkDef(kind);
   if (!found || found.def.scope === 'home' || !checkOffered(found.def, vendorCtx(req).tenant.country)) throw new HttpError(404, 'Unknown check');
-  const result = await runKyc(v, kind, z.record(z.string().max(40)).parse(req.body), v.contactEmail);
+  const result = await runKyc(v, kind, z.record(z.string(), z.string().max(40)).parse(req.body), v.contactEmail);
   await audit({ tenantId: v.tenantId, vendorId: v.id, actor: v.contactEmail, action: 'VERIFICATION_RUN', detail: { kind, status: result.status, cached: 'cached' in result }, ip: req.ip });
   const shown = publicCheck(result);
   res.json({ ...shown, message: translateMessage(shown.message, vendorLanguage(vendorCtx(req).tenant, v)) });
@@ -206,7 +206,7 @@ vendorRouter.post('/agreements/:id/accept', ah(async (req, res) => {
     versionId: z.string().min(1),
     signerName: z.string().trim().min(3, 'Type your full name').max(120),
     signerDesignation: z.string().trim().min(2, 'Type your designation').max(120),
-    agree: z.literal(true, { errorMap: () => ({ message: 'Tick “I agree” to accept' }) }),
+    agree: z.literal(true, { error: 'Tick “I agree” to accept' }),
   }).parse(req.body);
   const lang = vendorLanguage(vendorCtx(req).tenant, v);
   await acceptAgreement(v, req.params.id, body.versionId, body, { email: vendorCtx(req).contactEmail ?? v.contactEmail, ip: req.ip, userAgent: req.get('user-agent'), language: lang });
@@ -253,7 +253,7 @@ vendorRouter.post('/submit', ah(async (req, res) => {
 
 vendorRouter.post('/change-requests', ah(async (req, res) => {
   const v = await loadMine(req);
-  const input = z.object({ changes: z.record(z.record(z.unknown())).default({}), note: z.string().max(1000).optional() }).parse(req.body);
+  const input = z.object({ changes: z.record(z.string(), z.record(z.string(), z.unknown())).default({}), note: z.string().max(1000).optional() }).parse(req.body);
   const cr = await submitChangeRequest(v, input, req.ip);
   res.status(201).json({ id: cr.id });
 }));

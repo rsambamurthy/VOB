@@ -46,7 +46,7 @@ assistRouter.put('/profile/:section', requireStaff('vendors.create'), ah(async (
   const s = staffCtx(req);
   const v = await editableVendor(s.tenant.id, req.params.id);
   const { config } = await getPublished(v.tenantId);
-  await saveSection(config, v, req.params.section, z.record(z.unknown()).parse(req.body), buyer(req));
+  await saveSection(config, v, req.params.section, z.record(z.string(), z.unknown()).parse(req.body), buyer(req));
   res.json(await state(s.tenant, v.id));
 }));
 
@@ -112,7 +112,7 @@ guideRoutes(assistRouter, {
 assistRouter.post('/submit', requireStaff('vendors.create'), ah(async (req, res) => {
   const s = staffCtx(req);
   const v = await editableVendor(s.tenant.id, req.params.id);
-  const { confirm } = z.object({ confirm: z.literal(true, { errorMap: () => ({ message: 'Confirm that the supplier gave these details and was shown the privacy notice' }) }) }).parse(req.body);
+  const { confirm } = z.object({ confirm: z.literal(true, { error: 'Confirm that the supplier gave these details and was shown the privacy notice' }) }).parse(req.body);
   const { config } = await getPublished(v.tenantId);
   if (!v.consentVersion && (await formState(s.tenant, config, v)).checklist.every((c) => c.ok || c.severity !== 'error')) {
     // The supplier didn't accept the notice in the portal: record that the buyer showed it to them.

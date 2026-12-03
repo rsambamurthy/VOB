@@ -275,7 +275,7 @@ export async function runContractReminders(now = today()) {
 
 /* ---------------- prices and price checks ---------------- */
 
-const priceRow = z.object({ itemCode: z.string().trim().max(60).nullable().optional().transform((v) => v || null), description: z.string().trim().min(1, 'Describe each item').max(300), uom: z.string().trim().max(20).nullable().optional().transform((v) => v || null), price: z.number({ invalid_type_error: 'Enter each price as a number' }).min(0).max(1e12) });
+const priceRow = z.object({ itemCode: z.string().trim().max(60).nullable().optional().transform((v) => v || null), description: z.string().trim().min(1, 'Describe each item').max(300), uom: z.string().trim().max(20).nullable().optional().transform((v) => v || null), price: z.number({ error: 'Enter each price as a number' }).min(0).max(1e12) });
 export async function savePrices(t: Tenant, contractId: string, raw: unknown, by: By) {
   const c = await getContract(t.id, contractId);
   if (c.status === 'TERMINATED' || c.status === 'EXPIRED' || c.status === 'SIGNING') throw new HttpError(409, c.status === 'SIGNING' ? 'The contract is out for signature.' : 'This contract has ended.');

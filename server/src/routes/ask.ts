@@ -57,7 +57,7 @@ askRouter.post('/', ah(async (req, res) => {
 askRouter.post('/export', ah(async (req, res) => {
   const s = staffCtx(req);
   const u = userOf(req);
-  const { name, params, title } = z.object({ name: z.string(), params: z.record(z.unknown()).default({}), title: z.string().max(200) }).parse(req.body);
+  const { name, params, title } = z.object({ name: z.string(), params: z.record(z.string(), z.unknown()).default({}), title: z.string().max(200) }).parse(req.body);
   if (!allowed(u).some((q) => q.name === name)) throw new HttpError(403, 'Not allowed');
   const r = await runAskQuery(u, name, params, title);
   const cols = r.columns.map((c) => ({ key: c.key, label: c.label, width: c.key === 'name' ? 34 : 18, type: c.type === 'date' ? 'date' : c.type === 'datetime' ? 'datetime' : undefined }));

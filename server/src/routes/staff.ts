@@ -381,7 +381,7 @@ staffRouter.delete('/vendors/:id/documents/:docId', requireStaff('vendors.edit')
 staffRouter.post('/vendors/:id/change-requests', requireStaff('vendors.edit'), ah(async (req, res) => {
   const s = staffCtx(req);
   const v = await approvedVendor(s.tenant.id, req.params.id);
-  const input = z.object({ changes: z.record(z.record(z.unknown())).default({}), note: z.string().max(1000).default('') }).parse(req.body);
+  const input = z.object({ changes: z.record(z.string(), z.record(z.string(), z.unknown())).default({}), note: z.string().max(1000).default('') }).parse(req.body);
   const cr = await submitChangeRequest(v, input, req.ip, { id: s.user.id, name: s.user.name });
   res.status(201).json({ id: cr.id });
 }));

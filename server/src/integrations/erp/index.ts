@@ -42,9 +42,9 @@ export const connectionInput = z.object({
   kind: z.enum(['none', 'oracle', 'webhook', 'csv', 'sap', 'dynamics']),
   testMode: z.boolean(),
   autoPush: z.boolean(),
-  config: z.record(z.string().max(500)).default({}),
+  config: z.record(z.string(), z.string().max(500)).default({}),
   /** Omitted or "" = keep the stored value; null = clear it. */
-  secrets: z.record(z.string().max(500).nullable()).default({}),
+  secrets: z.record(z.string(), z.string().max(500).nullable()).default({}),
 });
 
 export async function saveConnection(tenantId: string, input: z.infer<typeof connectionInput>, actor: { id: string; name: string }, ip?: string) {
