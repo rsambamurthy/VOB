@@ -232,6 +232,9 @@ documents-first because the supplier portal had its own copy of that logic).
   go through `passwordRefusal` in staffAuth.ts (SSO and Integrata). Screens: the button in `Login.tsx` and
   `AcceptInvite.tsx`, `IntegrataSection` in `pages/admin/SignIn.tsx`. Tests: `tests/integrata.test.ts`.
 
+**Sign-up alert to the platform owner**: `platform/signup.ts` sends the kit's `newTenantAlert` to Platform → Settings
+"Notify about sign-ups" and `PLATFORM_ALERT_EMAILS` (same alert in Quayly and SmartAppt Gold).
+
 **Creating suppliers**: `server/src/services/vendors.ts` (`createVendor` with `prefill` / `approved`).
 - Used for invites, Excel invites, approved imports and accepted applications.
 

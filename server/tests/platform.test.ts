@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { generateSync } from 'otplib';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { client, login, lastLinkTo, tokenOf, DEMO_PASSWORD } from './helpers.js';
 import { db, schema } from '../src/lib/db.js';
 import { gstinCheckChar } from '../src/lib/validators.js';
@@ -201,6 +201,10 @@ describe('self-service sign-up', () => {
     expect(t.source).toBe('signup');
     expect(Math.round((t.trialEndsAt!.getTime() - Date.now()) / 86_400_000)).toBe(21);
     expect(await lastLinkTo('sales@vendorgate.test')).toContain(`/platform/tenants/${t.id}`);
+    // the kit's sign-up alert, the same in Quayly and SmartAppt Gold
+    const alert = (await db.query.emailOutbox.findFirst({ where: eq(schema.emailOutbox.to, 'sales@vendorgate.test'), orderBy: desc(schema.emailOutbox.createdAt) }))!;
+    expect(alert.subject).toBe(`New VendorGate sign-up: ${form.company}`);
+    expect(alert.body).toContain('Workspace ID: pied-piper');
     // the link is single-use
     expect((await client().post('/api/signup/complete', { token, password: 'Pied-Piper-2026!' })).body.code).toBe('SIGNUP_DONE');
     // the owner can sign in normally
