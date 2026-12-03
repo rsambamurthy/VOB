@@ -20,6 +20,10 @@ export function Login() {
   const next = params.get('next') || '/staff';
   const [signupOpen, setSignupOpen] = useState(false);
   useEffect(() => { api('/signup/config').then((c) => setSignupOpen(!!c.enabled)).catch(() => {}); }, []);
+  // Sign in with Integrata (one account for every Integrata product): no workspace ID needed.
+  const [integrata, setIntegrata] = useState(false);
+  useEffect(() => { api('/auth/integrata/info').then((c) => setIntegrata(!!c.enabled)).catch(() => {}); }, []);
+  const integrataHref = `/api/auth/integrata/start?next=${encodeURIComponent(next.startsWith('/staff') ? next : '/staff')}`;
   // Single sign-on: shown as soon as the workspace is known.
   const [sso, setSso] = useState<{ enabled: boolean; label?: string; passwordLogin?: 'everyone' | 'admins' | 'off' }>({ enabled: false });
   const [showPassword, setShowPassword] = useState(false);
@@ -60,10 +64,15 @@ export function Login() {
     <AuthLayout title={step === 'password' ? 'Sign in to your workspace' : 'Two-factor verification'}>
       {params.get('reset') && <Alert kind="success">Password updated. Sign in with your new password.</Alert>}
       {params.get('ssoError') && !error && <Alert kind="error">{params.get('ssoError')}</Alert>}
+      {params.get('integrataError') && !error && <Alert kind="error">{params.get('integrataError')}</Alert>}
       {notice && <Alert kind="warning">{notice}</Alert>}
       {error && <Alert kind="error">{error}</Alert>}
       {step === 'password' ? (
         <form onSubmit={submitPassword} className="stack">
+          {integrata && (<>
+            <a className="btn btn-primary btn-block integrata-btn" href={integrataHref}>Sign in with Integrata</a>
+            <div className="or-line">or with your workspace ID</div>
+          </>)}
           <div className="field"><label htmlFor="ws">Workspace ID</label><input id="ws" value={workspace} onChange={(e) => setWorkspace(e.target.value)} placeholder="e.g. acme" required autoComplete="organization" autoCapitalize="none" /></div>
           {sso.enabled && (<>
             <a className="btn btn-primary btn-block sso-btn" href={ssoHref} onClick={() => lastWorkspace.set(workspace.trim().toLowerCase())}>{sso.label}</a>

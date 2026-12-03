@@ -663,7 +663,7 @@ h1, h2, .page-head h1, .group > legend, .card-title, .af-product, .stat-n { font
 .copy-val { overflow-wrap: anywhere; font-size: 12.5px; background: #fff; border: 1px solid var(--line, #e2e8f0); border-radius: 6px; padding: 5px 8px; }
 @media (max-width: 640px) { .copy-row { grid-template-columns: 1fr auto; } .copy-row > span { grid-column: 1 / -1; } }
 .btn.disabled { opacity: .5; pointer-events: none; }
-.sso-btn { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.sso-btn, .integrata-btn { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .or-line { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin: 4px 0; }
 .or-line::before, .or-line::after { content: ''; flex: 1; border-top: 1px solid var(--line, #e2e8f0); }
 

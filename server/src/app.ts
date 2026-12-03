@@ -25,6 +25,7 @@ import { staffCollabRouter, supplierCollabRouter } from './routes/collab.js';
 import { erpApiRouter } from './routes/erpApi.js';
 import { staffAuthRouter } from './routes/staffAuth.js';
 import { ssoRouter } from './routes/sso.js';
+import { integrataAdminRouter, integrataAuthRouter } from './routes/integrataAuth.js';
 import { scimRouter } from './routes/scim.js';
 import { scorecardsRouter } from './routes/scorecards.js';
 import { assistRouter } from './routes/assist.js';
@@ -107,6 +108,7 @@ export function createApp() {
   app.use('/api/platform', platformRouter);
   app.use('/api/signup', signupRouter);
   app.use('/api/auth/sso', ssoRouter);
+  app.use('/api/auth/integrata', integrataAuthRouter);
   app.use('/api/scim/v2', scimRouter);
   app.use('/api/auth', staffAuthRouter);
   app.use('/api/vendor-auth', vendorAuthRouter);
@@ -139,6 +141,7 @@ export function createApp() {
   app.use('/api/freight', freightRouter);
   // API keys for the ERP: Purchasing setup has them too; here for workspaces whose ERP talks to VendorGate for invoices.
   app.use('/api/admin/api-keys', (req, _res, next) => { const t = req.staff?.tenant; if (t && !hasFeature(t, 'collab') && !invoicesOn(t)) return next(new HttpError(404, 'Not found')); next(); }, apiKeysRouter);
+  app.use('/api/admin/integrata', integrataAdminRouter);
   app.use('/api/admin', adminRouter);
   app.get('/api/v1/openapi.json', async (_req, res) => { res.json((await import('./routes/openApi.js')).apiDocument()); });
   app.use('/api/v1', erpApiRouter);

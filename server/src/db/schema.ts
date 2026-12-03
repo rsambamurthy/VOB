@@ -87,6 +87,8 @@ export const ssoRequests = pgTable('sso_requests', {
 export interface TenantSettings {
   /** Staff single sign-on (OpenID Connect or SAML); see services/sso.ts. */
   sso?: import('../services/sso.js').SsoSettings;
+  /** "Sign in with Integrata": who linked the company and whether passwords still work. See services/integrata.ts. */
+  integrata?: import('../services/integrata.js').IntegrataSettings;
   /** SCIM 2.0 user provisioning from the identity provider; the bearer token is stored hashed. */
   /** Supplier performance scorecards: weights per measure (0–100), grace days for on-time, supplier visibility. */
   scorecard?: { weights?: Partial<Record<'onTime' | 'fillRate' | 'acknowledgement' | 'invoiceAccuracy' | 'asn' | 'rating', number>>; graceDays?: number; showToSuppliers?: boolean };
@@ -170,6 +172,8 @@ export const tenants = pgTable('tenants', {
   /** Internal notes, visible only in the platform console. */
   notes: text('notes'),
   billing: jsonb('billing').$type<TenantBilling>().notNull().default({}),
+  /** The Integrata account service company this workspace belongs to ("Sign in with Integrata"; services/integrata.ts). */
+  integrataOrgId: text('integrata_org_id').unique(),
   createdAt: createdAt(),
 });
 
@@ -191,8 +195,10 @@ export const users = pgTable('users', {
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   passwordChangedAt: timestamp('password_changed_at', { withTimezone: true }),
+  /** The person's Integrata account (OpenID Connect `sub`), linked at their first "Sign in with Integrata". */
+  integrataSub: text('integrata_sub'),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex('users_tenant_email_uq').on(t.tenantId, t.email)]);
+}, (t) => [uniqueIndex('users_tenant_email_uq').on(t.tenantId, t.email), uniqueIndex('users_tenant_integrata_uq').on(t.tenantId, t.integrataSub)]);
 
 /** Tenant-defined roles. `key` is stable (used by workflow config); `permissions` from lib/permissions.ts */
 export const roles = pgTable('roles', {
