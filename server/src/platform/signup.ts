@@ -14,6 +14,8 @@ import { randomToken, sha256 } from '../lib/crypto.js';
 import { env } from '../lib/env.js';
 import { audit } from '../lib/audit.js';
 import { sendMail } from '../lib/mailer.js';
+import { logger } from '../lib/logger.js';
+import { newTenantAlert, platformAlertRecipients } from '@integrata/server-kit';
 import { passwordProblem } from '../lib/password.js';
 import { lookupLimiter, sensitiveLimiter } from '../lib/rateLimits.js';
 import { PLANS } from '../lib/plans.js';
@@ -122,8 +124,16 @@ signupRouter.post('/complete', sensitiveLimiter, ah(async (req, res) => {
     body: `Hello ${row.name},\n\nYour VendorGate workspace is ready.\n\nWorkspace ID: ${slug}\nSign in with: ${row.email}\n${r.tenant.trialEndsAt ? `Your free trial runs until ${r.tenant.trialEndsAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}.\n` : ''}\nGood first steps: add your logo and colours (Workspace), invite your team (Users), then review the vendor form and approval flow (Configuration).`,
     link: `${env.appBaseUrl}/login?workspace=${encodeURIComponent(slug)}`,
   });
-  if (settings.notifyEmail) {
-    await sendMail({ tenantId: null, to: settings.notifyEmail, subject: `New sign-up: ${row.company}`, body: `${row.name} <${row.email}> created the workspace "${slug}" (${row.company}) on the ${PLANS[settings.signupPlan]?.label ?? settings.signupPlan} plan.`, link: `${env.appBaseUrl}/platform/tenants/${r.tenant.id}` });
+  // The platform owner: Platform → Settings "Notify about sign-ups" and PLATFORM_ALERT_EMAILS (the kit's alert,
+  // the same in Quayly and SmartAppt Gold). Never fails the sign-up.
+  const alert = newTenantAlert({
+    product: 'VendorGate', tenant: row.company, slug, owner: { name: row.name, email: row.email },
+    plan: PLANS[settings.signupPlan]?.label ?? settings.signupPlan, trialEndsAt: r.tenant.trialEndsAt ?? null,
+    place: row.country, link: `${env.appBaseUrl}/platform/tenants/${r.tenant.id}`,
+  });
+  for (const to of platformAlertRecipients([settings.notifyEmail, process.env.PLATFORM_ALERT_EMAILS].filter(Boolean).join(','))) {
+    await sendMail({ tenantId: null, to, subject: alert.subject, body: alert.text, link: alert.link ?? undefined })
+      .catch((e: Error) => logger.error({ to, err: e.message }, 'platform sign-up alert not sent'));
   }
   res.json({ ok: true, workspace: slug });
 }));
