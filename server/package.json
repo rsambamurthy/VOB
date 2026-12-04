@@ -34,7 +34,7 @@
     "@aws-sdk/client-s3": "^3.1145.0",
     "@aws-sdk/s3-request-presigner": "^3.1145.0",
     "@azure/storage-blob": "^12.34.0",
-    "@integrata/api-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/5e803ee0e64ab99528583df6de5b6bbcf3fcc811",
+    "@integrata/api-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/02066a59f224384d46e0b999c46db2f00de9950a",
     "@integrata/server-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/55db7c43a245cda4728e20e07c87322529e886b5",
     "@node-saml/node-saml": "^5.2.0",
     "bcryptjs": "^2.4.3",
