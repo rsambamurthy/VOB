@@ -19,7 +19,8 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
 - ERP connector webhooks send `X-Integrata-*` and keep the `X-VendorGate-*` headers alongside until customers have moved.
 - Server set-up comes from `@integrata/server-kit`: logger (`lib/logger.ts`), `HttpError` / `ah` (`lib/http.ts`), Excel
   helpers (`lib/excel.ts`), `toCsv` (`lib/erpMapper.ts`), LibreOffice (`integrations/office`), job queue (`jobs/queue.ts`),
-  TOTP, security headers, `no-store`, CSRF guard, `/api/health` and the error handler (`app.ts`). Those VendorGate files
+  TOTP, security headers, `no-store`, CSRF guard, `/api/health`, the error handler (`app.ts`) and file storage
+  (`integrations/storage`: drivers, upload checks, ClamAV, settings via `storageEnvShape` in `lib/env.ts`). Those VendorGate files
   only re-export or configure the kit — change behaviour in the kit, not here. The two-factor card, set-up step and
   recovery codes come from `@integrata/ui` (`TwoStepCard`, `TwoStepSetup`, `RecoveryCodes`).
 - `@integrata/ui` is loaded first in `web/src/main.tsx`. The frame, NavIcon, Modal / Alert / Empty, Pager, TabStrip, buttons,
@@ -218,7 +219,7 @@ documents-first because the supplier portal had its own copy of that logic).
 **Shared helpers for lists, numbers and files**:
 - Numbers: `lib/numbering.ts` (`nextYearlyNumber` PREFIX-YYYY-0001, `nextRunningCode` PREFIX-00001; advisory-locked) — sourcing events, contracts, parties.
 - Excel templates and reading: `lib/excel.ts` (`sheetTemplate`, `readSheet`, `cellValue`, `colName`); screen `ExcelImportModal` (`components/ExcelImport.tsx`, check first, then import).
-- Stored files: `storeUpload(tenantId, folder, file)` and `sendStoredFile(res, doc)` in `integrations/storage`.
+- Stored files: `storeUpload(tenantId, folder, file)` and `sendStoredFile(res, doc)` in `integrations/storage` (the kit's `createStorage`, configured there — change behaviour in the kit).
 - History cards: `HistoryCard` (`components/HistoryCard.tsx`).
 
 **Sign in with Integrata** (step 5 — the Integrata account service, `integrata-platform/apps/account`):

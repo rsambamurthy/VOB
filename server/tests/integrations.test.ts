@@ -125,6 +125,20 @@ describe('sms', () => {
 });
 
 describe('uploads and storage', () => {
+  test('storage is the kit’s, with VendorGate’s defaults: PDF / PNG / JPG only, Word only where a caller allows it', async () => {
+    const { storeUpload, storageStatus } = await import('../src/integrations/storage/index.js');
+    const { DOCX } = await import('../src/integrations/storage/scan.js');
+    expect(storageStatus()).toMatchObject({ driver: 'local', scan: 'none' });
+    const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 '), Buffer.alloc(16)]);
+    await expect(storeUpload('t-kit', 'v-kit', { buffer: webp, originalname: 'photo.webp' })).rejects.toThrow('Only real PDF, PNG or JPG files are accepted');
+    const head = Buffer.alloc(30); head.writeUInt32LE(0x04034b50, 0);
+    const docx = { buffer: Buffer.concat([head, Buffer.from('word/document.xml'), Buffer.alloc(32)]), originalname: '../draft.docx' };
+    await expect(storeUpload('t-kit', 'v-kit', docx)).rejects.toThrow('Only real PDF, PNG or JPG files are accepted');
+    const stored = await storeUpload('t-kit', 'contracts/1', docx, { types: ['application/pdf', DOCX] });
+    expect(stored).toMatchObject({ storageDriver: 'local', mimeType: DOCX, fileName: 'draft.docx', scanStatus: 'SKIPPED' });
+    expect(stored.storagePath).toMatch(/^t-kit\/contracts\/1\/[0-9a-f-]{36}\.docx$/);
+  });
+
   test('file type is checked from content, active PDFs rejected, keys are tenant-scoped', async () => {
     expect(sniffType(Buffer.from(PDF))).toBe('application/pdf');
     expect(sniffType(Buffer.from('MZ\x90\x00'))).toBeNull();
