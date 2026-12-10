@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { storageEnvShape, storageEnvProblems } from '@integrata/server-kit';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -58,20 +59,8 @@ const schema = z.object({
   /** Country code added to 10-digit mobile numbers */
   SMS_DEFAULT_COUNTRY_CODE: z.string().default('91'),
 
-  STORAGE_DRIVER: z.enum(['local', 's3', 'azure']).default('local'),
-  S3_BUCKET: z.string().optional(),
-  S3_REGION: z.string().default('ap-south-1'),
-  /** For Cloudflare R2 / MinIO / Wasabi etc. Leave empty for AWS. */
-  S3_ENDPOINT: z.string().optional(),
-  S3_ACCESS_KEY_ID: z.string().optional(),
-  S3_SECRET_ACCESS_KEY: z.string().optional(),
-  S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
-  AZURE_STORAGE_CONNECTION_STRING: z.string().optional(),
-  AZURE_STORAGE_CONTAINER: z.string().default('vendor-documents'),
-  /** Virus scanning: 'none' or 'clamav' (clamd over TCP) */
-  SCAN_PROVIDER: z.enum(['none', 'clamav']).default('none'),
-  CLAMAV_HOST: z.string().default('127.0.0.1'),
-  CLAMAV_PORT: z.coerce.number().default(3310),
+  /** File storage and virus scanning: the kit's settings (STORAGE_DRIVER, S3_*, AZURE_STORAGE_*, SCAN_PROVIDER, CLAMAV_*). */
+  ...storageEnvShape({ azureContainer: 'vendor-documents' }),
 
   KYC_PROVIDER: z.enum(['mock', 'surepass']).default('mock'),
   SUREPASS_TOKEN: z.string().optional(),
@@ -177,8 +166,7 @@ need(i.EMAIL_PROVIDER === 'sendgrid' && !i.SENDGRID_API_KEY, 'EMAIL_PROVIDER=sen
 need(i.EMAIL_PROVIDER === 'resend' && !i.RESEND_API_KEY, 'EMAIL_PROVIDER=resend needs RESEND_API_KEY');
 need(i.SMS_PROVIDER === 'msg91' && (!i.MSG91_AUTH_KEY || !i.MSG91_OTP_TEMPLATE_ID), 'SMS_PROVIDER=msg91 needs MSG91_AUTH_KEY and MSG91_OTP_TEMPLATE_ID');
 need(i.SMS_PROVIDER === 'twilio' && (!i.TWILIO_ACCOUNT_SID || !i.TWILIO_AUTH_TOKEN || !i.TWILIO_FROM), 'SMS_PROVIDER=twilio needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM');
-need(i.STORAGE_DRIVER === 's3' && (!i.S3_BUCKET || !i.S3_ACCESS_KEY_ID || !i.S3_SECRET_ACCESS_KEY), 'STORAGE_DRIVER=s3 needs S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY');
-need(i.STORAGE_DRIVER === 'azure' && !i.AZURE_STORAGE_CONNECTION_STRING, 'STORAGE_DRIVER=azure needs AZURE_STORAGE_CONNECTION_STRING');
+for (const problem of storageEnvProblems(i)) need(true, problem);
 need(i.KYC_PROVIDER === 'surepass' && !i.SUREPASS_TOKEN, 'KYC_PROVIDER=surepass needs SUREPASS_TOKEN');
 need(i.SANCTIONS_PROVIDER === 'opensanctions' && !i.OPENSANCTIONS_API_KEY, 'SANCTIONS_PROVIDER=opensanctions needs OPENSANCTIONS_API_KEY');
 need(!!i.KYC_AGGREGATOR_URL && !/^https?:\/\//.test(i.KYC_AGGREGATOR_URL), 'KYC_AGGREGATOR_URL must start with https://');
