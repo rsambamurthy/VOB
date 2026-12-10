@@ -1,0 +1,8 @@
+[
+  {
+    "id": "GHSA-2756-j7rr-9464",
+    "package": "unzipper",
+    "reason": "VendorGate reads and writes Excel with exceljs (workbook.xlsx.load / write, which use JSZip). exceljs uses unzipper only in its streaming reader (stream.xlsx.WorkbookReader, Parse), which no code here calls, and never extracts files to disk (Extract, where the Zip Slip is). exceljs 4.4.0 pins unzipper 0.10, so no upgrade fixes it yet. Approved by the owner on 10 Dec 2026; review when exceljs or the kit moves.",
+    "until": "2027-01-31"
+  }
+]
