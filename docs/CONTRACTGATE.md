@@ -40,7 +40,10 @@ signed events both ways, each delivery applied once, retries and a delivery log.
 | ContractGate | `contract.activated`, `contract.amended`, `contract.expired`, `contract.terminated` | VendorGate's copy: party code, dates, value, currency, prices, link to open it |
 | ContractGate | `contract.review_requested` | "Contracts to review" in the VendorGate supplier portal |
 | VendorGate | `supplier.approved`, `supplier.updated`, `supplier.held`, `supplier.released` (new) | Party details, contract watch, decision pack |
-| VendorGate | `purchase_order.issued`, `purchase_order.revised` (exist today) | Spend against value, prices above contract, no orders placed |
+| VendorGate | Purchase order with unit prices (new, sent only to the linked ContractGate) | Spend against value, prices above contract, no orders placed |
+
+Today's `purchase_order.issued` / `.revised` carry no unit prices, and forwarders subscribe to them. Prices must not be added
+there: ContractGate gets its own directed event, as freight enquiries already do.
 
 Calls: ContractGate asks VendorGate to onboard a party (`POST /api/v1/suppliers`, new). When a link is first made,
 each side reads the other's current records through paged lists, because events only cover what happens afterwards.
